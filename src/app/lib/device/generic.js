@@ -159,13 +159,9 @@
       $('.imgplayerchoice').attr('src', el.children('img').attr('src'));
     }
   });
-
-  var createChooserView = function(el) {
-    return new ChooserView({
-      collection: collection,
-      el: el
-    });
-  };
+  var ChooserViewTop = ChooserView.extend({
+    template: '#player-chooser-top-tpl',
+  });
 
   App.Device = {
     Collection: collection,
@@ -206,7 +202,18 @@
             return q;
           });
     },
-    ChooserView: createChooserView
+    ChooserView: function(el) {
+      return new ChooserView({
+        collection: collection,
+        el: el
+      });
+    },
+    ChooserViewTop: function(el) {
+      return new ChooserViewTop({
+        collection: collection,
+        el: el
+      });
+    },
   };
 
   Promise.all(App.Device.loadDeviceSupport()).then(function(data) {
