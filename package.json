@@ -4,10 +4,10 @@
   "installIcon": "./src/app/images/popcorntime.ico",
   "unInstallIcon": "./src/app/images/butter_uninstall.ico",
   "homepage": "https://popcorn-time.site/",
-  "bugs": "https://github.com/popcorn-official/popcorn-desktop/issues",
+  "bugs": "https://github.com/childoftherion/PopcornTime/issues",
   "repository": {
     "type": "git",
-    "url": "https://github.com/popcorn-official/popcorn-desktop.git"
+    "url": "https://github.com/childoftherion/PopcornTime.git"
   },
   "license": "GPL-3.0",
   "main": "src/app/index.html",

@@ -2,13 +2,13 @@
 var Settings = {
   projectName: 'Popcorn Time',
   projectUrl: '',
-  projectBlog: 'https://github.com/popcorn-official/popcorn-desktop/wiki',
+  projectBlog: 'https://github.com/childoftherion/PopcornTime/wiki',
   projectForum: 'https://www.reddit.com/r/PopcornTimeApp',
   statusUrl: 'https://status.popcorntime.app',
-  changelogUrl: 'https://github.com/popcorn-official/popcorn-desktop/commits/master',
-  issuesUrl: 'https://github.com/popcorn-official/popcorn-desktop/issues',
-  sourceUrl: 'https://github.com/popcorn-official/popcorn-desktop/',
-  commitUrl: 'https://github.com/popcorn-official/popcorn-desktop/commit',
+  changelogUrl: 'https://github.com/childoftherion/PopcornTime/commits/master',
+  issuesUrl: 'https://github.com/childoftherion/PopcornTime/issues',
+  sourceUrl: 'https://github.com/childoftherion/PopcornTime/',
+  commitUrl: 'https://github.com/childoftherion/PopcornTime/commit',
   dht: '',
   dhtInfo: '',
   updateKey:

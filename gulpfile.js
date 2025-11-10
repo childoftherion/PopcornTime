@@ -35,14 +35,37 @@ const nwVersion = yargs.argv.nwVersion || defaultNwVersion;
  ***********/
 // returns an array of platforms that should be built
 const parsePlatforms = () => {
-  const requestedPlatforms = (yargs.argv.platforms || detectCurrentPlatform(process)).split(
-      ','
-    ),
+  let detectedPlatform = detectCurrentPlatform(process);
+  
+  // Map detected platform names to available platform names
+  const platformMap = {
+    'osx32': 'osx64',  // macOS 32-bit detection should use 64-bit build
+    'osx64': 'osx64',
+    'darwin': 'osx64',  // Alternative macOS detection name
+    'darwin64': 'osx64',
+    'win32': 'win32',
+    'win64': 'win64',
+    'linux32': 'linux32',
+    'linux64': 'linux64'
+  };
+  
+  // Use mapped platform if detected platform needs mapping
+  if (platformMap[detectedPlatform] && detectedPlatform !== platformMap[detectedPlatform]) {
+    detectedPlatform = platformMap[detectedPlatform];
+  }
+  
+  const requestedPlatforms = (yargs.argv.platforms || detectedPlatform).split(','),
     validPlatforms = [];
 
   for (let i in requestedPlatforms) {
-    if (availablePlatforms.indexOf(requestedPlatforms[i]) !== -1) {
-      validPlatforms.push(requestedPlatforms[i]);
+    // Apply platform mapping to requested platforms
+    let platform = requestedPlatforms[i];
+    if (platformMap[platform]) {
+      platform = platformMap[platform];
+    }
+    
+    if (availablePlatforms.indexOf(platform) !== -1) {
+      validPlatforms.push(platform);
     }
   }
 
@@ -64,6 +87,15 @@ const parsePlatforms = () => {
   validPlatforms.filter((item, pos) => {
     return validPlatforms.indexOf(item) === pos;
   });
+
+  // Ensure at least one platform is selected
+  if (validPlatforms.length === 0) {
+    // Default to current platform or osx64 for macOS
+    const defaultPlatform = process.platform === 'darwin' ? 'osx64' : 
+                           process.platform === 'win32' ? 'win64' : 
+                           process.platform === 'linux' ? 'linux64' : 'osx64';
+    validPlatforms.push(defaultPlatform);
+  }
 
   return requestedPlatforms[0] === 'all' ? availablePlatforms : validPlatforms;
 };
@@ -177,6 +209,8 @@ gulp.task('cleanForDist', (done) => {
 });
 
 // nw-builder configuration
+// Using official NW.js source: https://dl.nwjs.io/ (default when URLs not specified)
+// Official manifest: https://nwjs.io/versions.json (default)
 const nw = new nwBuilder({
   files: [],
   buildDir: releasesDir,
@@ -184,8 +218,9 @@ const nw = new nwBuilder({
   macIcns: './src/app/images/butter.icns',
   version: nwVersion,
   flavor: nwFlavor,
-  manifestUrl: 'https://popcorn-time.serv00.net/version.json',
-  downloadUrl: 'https://popcorn-time.serv00.net/nw/',
+  // Removed custom URLs - nw-builder defaults to official source:
+  // downloadUrl: 'https://dl.nwjs.io/' (default)
+  // manifestUrl: 'https://nwjs.io/versions.json' (default)
   platforms: parsePlatforms()
 }).on('log', console.log);
 
@@ -213,49 +248,117 @@ gulp.task('default', (done) => {
 });
 gulp.task('run', () => {
   return new Promise((resolve, reject) => {
-    let platform = parsePlatforms()[0],
-      bin = path.join('cache', nwVersion + '-' + nwFlavor, platform);
-
-    // path to nw binary
+    let platform = parsePlatforms()[0];
+    const projectRoot = process.cwd();
+    
+    // Check if built app exists first
+    let builtAppPath;
     switch (platform.slice(0, 3)) {
       case 'osx':
-        bin += '/nwjs.app/Contents/MacOS/nwjs';
+        builtAppPath = path.join(projectRoot, releasesDir, pkJson.name, platform, pkJson.name + '.app');
         break;
       case 'lin':
-        bin += '/nw';
+        builtAppPath = path.join(projectRoot, releasesDir, pkJson.name, platform, pkJson.name);
         break;
       case 'win':
-        bin += '/nw.exe';
+        builtAppPath = path.join(projectRoot, releasesDir, pkJson.name, platform, pkJson.name + '.exe');
         break;
       default:
         reject(new Error('Unsupported %s platform', platform));
     }
 
-    console.log('Running %s from cache', platform);
-
-    // spawn cached binary with package.json, toggle dev flag
-    const child = spawn(bin, ['.', '--development']);
-
-    // nwjs console speaks to stderr
-    child.stderr.on('data', (buf) => {
-      console.log(buf.toString());
-    });
-
-    child.on('close', (exitCode) => {
-      console.log('%s exited with code %d', pkJson.name, exitCode);
-      resolve();
-    });
-
-    child.on('error', (error) => {
-      // nw binary most probably missing
-      if (error.code === 'ENOENT') {
-        console.log(
-          '%s is not available in cache. Try running `gulp build` beforehand',
-          platform
-        );
+    // If built app exists, launch it
+    if (fs.existsSync(builtAppPath)) {
+      console.log('Launching built app from: %s', builtAppPath);
+      
+      let launchCommand, launchArgs;
+      switch (platform.slice(0, 3)) {
+        case 'osx':
+          // Use 'open' command to launch .app bundle on macOS
+          launchCommand = 'open';
+          launchArgs = [builtAppPath];
+          break;
+        case 'lin':
+          launchCommand = builtAppPath;
+          launchArgs = [];
+          break;
+        case 'win':
+          launchCommand = builtAppPath;
+          launchArgs = [];
+          break;
+        default:
+          reject(new Error('Unsupported %s platform', platform));
       }
-      reject(error);
-    });
+
+      const child = spawn(launchCommand, launchArgs, {
+        cwd: projectRoot,
+        stdio: 'inherit',
+        detached: true
+      });
+
+      // For macOS 'open' command, it returns immediately
+      if (platform.slice(0, 3) === 'osx') {
+        child.unref(); // Allow parent process to exit
+        console.log('Built app launched successfully');
+        resolve();
+      } else {
+        child.on('close', (exitCode) => {
+          console.log('%s exited with code %d', pkJson.name, exitCode);
+          resolve();
+        });
+
+        child.on('error', (error) => {
+          console.error('Failed to launch built app:', error);
+          reject(error);
+        });
+      }
+    } else {
+      // Fall back to development mode with nwjs from cache
+      console.log('Built app not found, running in development mode');
+      console.log('To build the app first, run: gulp build');
+      
+      let bin = path.join(projectRoot, 'cache', nwVersion + '-' + nwFlavor, platform);
+
+      // path to nw binary
+      switch (platform.slice(0, 3)) {
+        case 'osx':
+          bin = path.join(bin, 'nwjs.app', 'Contents', 'MacOS', 'nwjs');
+          break;
+        case 'lin':
+          bin = path.join(bin, 'nw');
+          break;
+        case 'win':
+          bin = path.join(bin, 'nw.exe');
+          break;
+        default:
+          reject(new Error('Unsupported %s platform', platform));
+      }
+
+      console.log('Running %s from cache', platform);
+      console.log('Binary path: %s', bin);
+
+      // spawn cached binary with package.json, toggle dev flag
+      const child = spawn(bin, [projectRoot, '--development'], {
+        cwd: projectRoot,
+        stdio: 'inherit'
+      });
+
+      child.on('close', (exitCode) => {
+        console.log('%s exited with code %d', pkJson.name, exitCode);
+        resolve();
+      });
+
+      child.on('error', (error) => {
+        // nw binary most probably missing
+        if (error.code === 'ENOENT') {
+          console.log(
+            '%s is not available in cache. Try running `gulp build` beforehand',
+            platform
+          );
+        }
+        reject(error);
+      });
+    }
   });
 });
 

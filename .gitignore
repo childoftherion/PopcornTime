@@ -10,6 +10,7 @@ src/app/css/app.css
 *git.json
 
 # temp files
+.ideas/
 pids
 logs
 results

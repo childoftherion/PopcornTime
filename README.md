@@ -10,16 +10,16 @@
 <h4 align="center">A multi-platform, free software BitTorrent client that includes an integrated media player.</h4>
 
 <p align="center">
-  <a href="https://github.com/popcorn-official/popcorn-desktop/releases/latest"><img src="https://img.shields.io/github/v/release/popcorn-official/popcorn-desktop?color=brightgreen&label=latest%20release"></a>
-  <a href="https://github.com/popcorn-official/popcorn-desktop/releases/latest"><img src="https://img.shields.io/github/release-date/popcorn-official/popcorn-desktop?label="></a>
-  <a href="https://github.com/popcorn-official/popcorn-desktop/compare/master...development"><img src="https://img.shields.io/github/commits-since/popcorn-official/popcorn-desktop/latest?label=commits%20since"></a>
-  <a href="https://github.com/popcorn-official/popcorn-desktop/commit/development"><img src="https://img.shields.io/github/last-commit/popcorn-official/popcorn-desktop?label=latest%20commit"></a>
-  <a href="https://github.com/popcorn-official/popcorn-desktop/actions"><img src="https://img.shields.io/github/actions/workflow/status/popcorn-official/popcorn-desktop/build.yml?branch=development&label=latest%20build"></a><br>
+  <a href="https://github.com/childoftherion/PopcornTime/releases/latest"><img src="https://img.shields.io/github/v/release/childoftherion/PopcornTime?color=brightgreen&label=latest%20release"></a>
+  <a href="https://github.com/childoftherion/PopcornTime/releases/latest"><img src="https://img.shields.io/github/release-date/childoftherion/PopcornTime?label="></a>
+  <a href="https://github.com/childoftherion/PopcornTime/compare/master...development"><img src="https://img.shields.io/github/commits-since/childoftherion/PopcornTime/latest?label=commits%20since"></a>
+  <a href="https://github.com/childoftherion/PopcornTime/commit/development"><img src="https://img.shields.io/github/last-commit/childoftherion/PopcornTime?label=latest%20commit"></a>
+  <a href="https://github.com/childoftherion/PopcornTime/actions"><img src="https://img.shields.io/github/actions/workflow/status/childoftherion/PopcornTime/build.yml?branch=development&label=latest%20build"></a><br>
   <a href="https://popcorn-time.site"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=popcorn-time.site&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fpopcorn-time.site"></a>
-  <a href="https://github.com/popcorn-official"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=github&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fpopcorn-official"></a>
+  <a href="https://github.com/childoftherion"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=github&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fchildoftherion"></a>
   <a href="https://www.reddit.com/r/PopCornTimeApp"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=reddit&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fwww.reddit.com%2Fr%2Fpopcorntimeapp%2F"></a>
-  <a href="https://github.com/popcorn-official/popcorn-desktop/wiki/"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=wiki&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fpopcorn-official%2Fpopcorn-desktop%2Fwiki%2F"></a>
-  <a href="https://github.com/popcorn-official/popcorn-desktop/wiki/FAQ"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=faq&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fpopcorn-official%2Fpopcorn-desktop%2Fwiki%2FFAQ"></a>
+  <a href="https://github.com/childoftherion/PopcornTime/wiki/"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=wiki&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fchildoftherion%2FPopcornTime%2Fwiki%2F"></a>
+  <a href="https://github.com/childoftherion/PopcornTime/wiki/FAQ"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=faq&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fchildoftherion%2FPopcornTime%2Fwiki%2FFAQ"></a>
 
 <h4 align="center">Visit the project's website at <a href="https://popcorn-time.site">popcorn-time.site</a></h4>
 
@@ -29,25 +29,25 @@
 
 ### Windows:
 Download and install:
-  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/popcorn-official/popcorn-desktop/releases)
-  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/popcorn-official/popcorn-desktop/actions)
+  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/childoftherion/PopcornTime/releases)
+  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/childoftherion/PopcornTime/actions)
 
 
 ### macOS:
 Download and install:
-  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/popcorn-official/popcorn-desktop/releases)
-  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/popcorn-official/popcorn-desktop/actions)
+  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/childoftherion/PopcornTime/releases)
+  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/childoftherion/PopcornTime/actions)
 
 Easily install Popcorn Time via _[Homebrew](https://brew.sh) ([Cask](https://docs.brew.sh/Cask-Cookbook)):_
   ~~~ rb
-  brew tap popcorn-official/popcorn-desktop https://github.com/popcorn-official/popcorn-desktop.git
+  brew tap childoftherion/PopcornTime https://github.com/childoftherion/PopcornTime.git
   #export HOMEBREW_POPCORN_TIME_BUILD=false
   brew install --cask popcorn-time #--no-quarantine
   ~~~
 
 Also, if you keep a [_Brewfile_](https://github.com/Homebrew/homebrew-bundle#usage), you can add something like this:
   ~~~ rb
-  repo = "popcorn-official/popcorn-desktop"
+  repo = "childoftherion/PopcornTime"
   tap repo, "https://github.com/#{repo}.git"
   #ENV["HOMEBREW_POPCORN_TIME_BUILD"] = "false"
   cask "popcorn-time" #, args: { "no-quarantine": true }
@@ -64,8 +64,8 @@ xattr -c "/Applications/Popcorn-Time.app/"
 
 ### Linux - Debian/Ubuntu based distros:
 Download and install:
-  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/popcorn-official/popcorn-desktop/releases)
-  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/popcorn-official/popcorn-desktop/actions)
+  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/childoftherion/PopcornTime/releases)
+  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/childoftherion/PopcornTime/actions)
 
 Via .deb package:
 
@@ -74,7 +74,7 @@ Via .deb package:
 
 Via archive and command line (tested on ubuntu 18.04 and 20.04):
   1. Download Popcorn Time archive from the github repo for the **latest release** :
-  `wget -c https://github.com/popcorn-official/popcorn-desktop/releases/download/v0.5.1/Popcorn-Time-0.5.1-linux64.zip`
+  `wget -c https://github.com/childoftherion/PopcornTime/releases/download/v0.5.1/Popcorn-Time-0.5.1-linux64.zip`
   2. Create popcorn-time folder in /opt/:  
   `sudo mkdir /opt/popcorn-time`  
   3. Install unzip && dependencies (they should not be always required but some users needed them to make Popcorn Time working):  
@@ -102,8 +102,8 @@ Via archive and command line (tested on ubuntu 18.04 and 20.04):
 
 If you're comfortable getting up and running from a `git clone`, this method is for you.
 
-The [development](https://github.com/popcorn-official/popcorn-desktop/tree/development) branch contains the latest changes.  
-The [master](https://github.com/popcorn-official/popcorn-desktop/tree/master) branch contains the latest release.
+The [development](https://github.com/childoftherion/PopcornTime/tree/development) branch contains the latest changes.  
+The [master](https://github.com/childoftherion/PopcornTime/tree/master) branch contains the latest release.
 
 #### Quickstart:
 
@@ -141,7 +141,7 @@ You can also join our [community](README.md#community) to keep up-to-date and me
 <a name="community"></a>
 ## Community
 Keep track of Popcorn Time development and community activity.
-  * Read and contribute to the official [Popcorn Time Wiki](https://github.com/popcorn-official/popcorn-desktop/wiki/).
+  * Read and contribute to the official [Popcorn Time Wiki](https://github.com/childoftherion/PopcornTime/wiki/).
   * Join in discussions on [r/PopCornTimeApp](https://www.reddit.com/r/PopcornTimeApp).
 
 

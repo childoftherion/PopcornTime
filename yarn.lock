@@ -7817,7 +7817,7 @@ video.js@^4.12.5:
   integrity sha1-KQ7+MPmdyaSs6Mdz3sJU3+5DTec=
   dependencies:
     videojs-swf "4.7.5"
-    vtt.js "git+https://github.com/gkatsev/vtt.js.git#vjs-v0.12.1"
+    vtt.js "git+https://github.com/videojs/vtt.js.git#vjs-v0.12.1"
 
 videojs-swf@4.5.3:
   version "4.5.3"
@@ -7946,9 +7946,9 @@ vinyl@^3.0.0:
     replace-ext "^2.0.0"
     teex "^1.0.1"
 
-"vtt.js@git+https://github.com/gkatsev/vtt.js.git#vjs-v0.12.1":
+"vtt.js@git+https://github.com/videojs/vtt.js.git#vjs-v0.12.1":
   version "0.12.1"
-  resolved "git+ssh://git@github.com/gkatsev/vtt.js.git#8ea664e257ec7b5c092f58ac989e3134ff536a7a"
+  resolved "git+https://github.com/videojs/vtt.js.git#8ea664e257ec7b5c092f58ac989e3134ff536a7a"
 
 w-json@^1.3.10:
   version "1.3.10"
