@@ -45,7 +45,6 @@
   }
 
   class DeviceCollection extends Backbone.Collection {
-
     selected = 'local';
     initialize() {
       App.vent.on('device:list', this.list);

@@ -113,7 +113,80 @@ const FileServer = require("./fileserver");
             if (App.WebTorrent.destroyed) {
                 this.stop();
             }
+
+            // Handle IPTV direct streams
+            if (model.get('type') === 'iptv' && model.get('url')) {
+                this.stopped = false;
+                this.isLocalFile = false;
+                this.downloadOnly = false;
+                this.preload = false;
+                this.torrentModel = model;
+                
+                // Decode HTML entities in URL (e.g., &amp; -> &)
+                var streamUrl = model.get('url');
+                if (streamUrl && typeof streamUrl === 'string') {
+                    try {
+                        var tempDiv = document.createElement('div');
+                        tempDiv.innerHTML = streamUrl;
+                        streamUrl = tempDiv.textContent || tempDiv.innerText || streamUrl;
+                    } catch (e) {
+                        // Fallback: simple string replacement for common HTML entities
+                        streamUrl = streamUrl.replace(/&amp;/g, '&')
+                                             .replace(/&lt;/g, '<')
+                                             .replace(/&gt;/g, '>')
+                                             .replace(/&quot;/g, '"')
+                                             .replace(/&#39;/g, "'");
+                    }
+                }
+                
+                if (Settings.iptvForceInternal) {
+                    // Force internal player for IPTV
+                    App.Device.Collection.setDevice('local');
+                    win.info('IPTV: Using integrated player for stream:', streamUrl);
+                    var internalModel = new Backbone.Model({
+                        src: streamUrl,
+                        title: model.get('title1') || model.get('name') || model.get('title') || 'IPTV Stream',
+                        backdrop: model.get('backdrop') || model.get('logo') || '',
+                        subtitle: {},
+                        defaultSubtitle: 'none',
+                        type: 'application/x-mpegURL',
+                        quality: model.get('quality') || 'SD',
+                        localFile: false,
+                        torrentModel: new Backbone.Model({ type: 'iptv' })
+                    });
+                    return App.vent.trigger('stream:ready', internalModel);
+                } else {
+                    // External fallback (VLC)
+                    var vlcDevice = App.Device.Collection.findWhere({id: 'VLC'});
+                    if (!vlcDevice) {
+                        win.warn('IPTV: VLC not found. Please install VLC Media Player or enable the integrated player in Settings → Live TV.');
+                        App.vent.trigger('notification:show', new App.Model.Notification({
+                            title: i18n.__('External Player Not Found'),
+                            body: i18n.__('VLC is not installed. Enable the integrated player in Settings → Live TV or install VLC.'),
+                            type: 'error',
+                            autoclose: false
+                        }));
+                        return;
+                    }
+                    App.Device.Collection.setDevice('VLC');
+                    win.info('IPTV: Routing stream to VLC external player:', streamUrl);
+                    var streamModel = new Backbone.Model({
+                        src: streamUrl,
+                        title: model.get('title1') || model.get('name') || model.get('title'),
+                        backdrop: model.get('backdrop') || model.get('logo') || '',
+                        subtitle: {},
+                        defaultSubtitle: undefined,
+                        type: '', // VLC handles all types
+                        quality: model.get('quality') || 'SD',
+                        localFile: false,
+                        torrentModel: model
+                    });
+                    return App.vent.trigger('stream:ready', streamModel);
+                }
+            }
+
             this.setModels(model, state);
+
             const location = this.downloadOnly && App.settings.separateDownloadsDir ? App.settings.downloadsLocation : App.settings.tmpLocation;
             if (this.isLocalFile) {
                 if (this.torrentModel.get('isReady')) {

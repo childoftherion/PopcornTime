@@ -63,6 +63,13 @@ Settings.providers = {
     uri: [
     ]
   },
+  iptv: {
+    order: 4,
+    name: 'Live TV',
+    uri: [
+      'IPTVApi'
+    ]
+  },
   subtitle: 'OpenSubtitles',
   metadata: 'Trakttv',
   torrentCache: 'TorrentCache'
@@ -94,6 +101,7 @@ Settings.lastTab = '';
 Settings.moviesTabEnable = true;
 Settings.seriesTabEnable = true;
 Settings.animeTabEnable = true;
+Settings.iptvTabEnable = true;
 Settings.favoritesTabEnable = true;
 Settings.watchedTabEnable = true;
 Settings.coversShowRating = true;
@@ -170,6 +178,14 @@ Settings.enableNyaaSearch = true;
 Settings.activateSeedbox = true;
 Settings.activateTempf = true;
 Settings.activateTopPlayerSelector = true;
+
+// Live TV (IPTV)
+Settings.iptvUseAbuSource = true;
+Settings.iptvCustomM3U = '';
+Settings.iptvEnglishOnly = true;
+Settings.iptvForceInternal = true;
+Settings.iptvEpgEnable = false;
+Settings.iptvEpgUrls = '';
 
 // Remote Control
 Settings.httpApiEnabled = false;

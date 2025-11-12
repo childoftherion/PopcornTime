@@ -42,6 +42,35 @@
             this.setCoverStates();
             this.setTooltips();
 
+            // EPG Now/Next overlay for IPTV channels
+            if (this.model.get('type') === 'iptv' && Settings.iptvEpgEnable && App.EPG && App.EPG.isEnabled()) {
+                var tvgId = this.model.get('tvgId') || this.model.get('tvg_id') || this.model.get('id');
+                var self = this;
+                App.EPG.load().then(function () {
+                    var nn = App.EPG.getNowNext(tvgId);
+                    if (nn && (nn.now || nn.next)) {
+                        var overlay = self.$('.cover-overlay');
+                        if (overlay && overlay.length) {
+                            var html = '';
+                            if (nn.now) {
+                                var s = nn.now.start ? nn.now.start.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
+                                var e = nn.now.stop ? nn.now.stop.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
+                                html += '<div class="epg-now"><b>' + i18n.__('Now') + ':</b> ' + (nn.now.title || '') + (s && e ? (' (' + s + ' - ' + e + ')') : '') + '</div>';
+                            }
+                            if (nn.next) {
+                                var ns = nn.next.start ? nn.next.start.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
+                                var ne = nn.next.stop ? nn.next.stop.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) : '';
+                                html += '<div class="epg-next"><b>' + i18n.__('Next') + ':</b> ' + (nn.next.title || '') + (ns && ne ? (' (' + ns + ' - ' + ne + ')') : '') + '</div>';
+                            }
+                            // Append a small EPG overlay block
+                            if (html) {
+                                overlay.append('<div class="epg-mini" style="position:absolute;left:0;right:0;bottom:0;padding:4px 6px;background:rgba(0,0,0,0.6);color:#fff;font-size:11px;line-height:1.2;">' + html + '</div>');
+                            }
+                        }
+                    }
+                });
+            }
+
             $('.tooltipped').tooltip({
                 delay: {
                     'show': 800,
@@ -172,13 +201,83 @@
         loadImage: async function () {
             var noimg = 'images/posterholder.png';
             var poster = this.model.get('image');
+            
+            // Skip TMDB API calls for IPTV channels - use logo directly
+            if (this.model.get('type') === 'iptv') {
+                // Try multiple image sources for IPTV channels
+                poster = this.model.get('logo') || 
+                        this.model.get('poster') || 
+                        this.model.get('image') || 
+                        (this.model.get('images') && this.model.get('images').poster) ||
+                        (this.model.get('images') && this.model.get('images').backdrop) ||
+                        noimg;
+                
+                // Ensure poster is set even if it's a URL
+                if (poster && poster !== noimg && (poster.indexOf('http') === 0 || poster.indexOf('//') === 0)) {
+                    // Valid URL - use it directly
+                    this.model.set('poster', poster);
+                    this.model.set('image', poster);
+                    this.model.set('cover', poster);
+                    if (this.model.get('images')) {
+                        this.model.get('images').poster = poster;
+                        this.model.get('images').backdrop = poster;
+                    }
+                } else if (poster && poster !== noimg) {
+                    // Relative path or other value
+                    this.model.set('poster', poster);
+                    this.model.set('image', poster);
+                    this.model.set('cover', poster);
+                    if (this.model.get('images')) {
+                        this.model.get('images').poster = poster;
+                        this.model.get('images').backdrop = poster;
+                    }
+                } else {
+                    // No image found - use placeholder
+                    this.model.set('poster', noimg);
+                    this.model.set('image', noimg);
+                    this.model.set('cover', noimg);
+                }
+                this.model.set('getmetarunned', true);
+                
+                // Load the image immediately for IPTV channels
+                var self = this;
+                // Common.loadImage returns the image URL, not an element
+                Common.loadImage(poster).then(function(img) {
+                    // img is the URL string, or null if failed
+                    var imageUrl = img || noimg;
+                    if (self.ui && self.ui.cover && self.ui.cover.css) {
+                        self.ui.cover.css('background-image', 'url(' + imageUrl + ')').addClass('fadein');
+                    }
+                    // Also update the model with the actual loaded image URL
+                    if (img) {
+                        self.model.set('poster', img);
+                        self.model.set('image', img);
+                        self.model.set('cover', img);
+                    }
+                }).catch(function(err) {
+                    // If image fails to load, use placeholder
+                    win.warn('IPTV: Failed to load image:', poster, err);
+                    if (self.ui && self.ui.cover && self.ui.cover.css) {
+                        self.ui.cover.css('background-image', 'url(' + noimg + ')').addClass('fadein');
+                    }
+                });
+                return;
+            }
+            
             if (!poster && this.model.get('images') && this.model.get('images').poster){
                 poster = this.model.get('images').poster;
             } else if (this.model.get('poster')) {
                 poster = this.model.get('poster');
             } else {
-                var imdb = this.model.get('imdb_id'),
-                api_key = Settings.tmdb.api_key;
+                var imdb = this.model.get('imdb_id');
+                // Skip if no imdb_id (e.g., IPTV channels)
+                if (!imdb) {
+                    poster = noimg;
+                    this.model.set('poster', poster);
+                    this.model.set('getmetarunned', true);
+                    return;
+                }
+                var api_key = Settings.tmdb.api_key;
                 const response = await fetch('http://api.themoviedb.org/3/movie/' + imdb + '?api_key=' + api_key + '&append_to_response=videos');
                 const movie = await response.json();
                 poster = movie && movie.poster_path ? 'http://image.tmdb.org/t/p/w500' + movie.poster_path : noimg;
@@ -226,6 +325,13 @@
 
             var realtype = this.model.get('type');
             var itemtype = realtype.replace('bookmarked', '');
+
+            // For IPTV channels, play directly instead of showing details
+            if (itemtype === 'iptv') {
+                App.vent.trigger('stream:start', this.model);
+                return;
+            }
+
             var providerType = itemtype === 'show' ? 'tvshow' : itemtype;
             var providers = {torrent:App.Config.getProviderForType(providerType)[0]};
             this.model.set('providers', providers);

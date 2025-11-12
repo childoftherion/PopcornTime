@@ -356,9 +356,19 @@
                 case 'moviesTabEnable':
                 case 'seriesTabEnable':
                 case 'animeTabEnable':
+                case 'iptvTabEnable':
                 case 'favoritesTabEnable':
                 case 'watchedTabEnable':
+                case 'iptvUseAbuSource':
+                case 'iptvEnglishOnly':
+                case 'iptvForceInternal':
+                case 'iptvEpgEnable':
                     value = field.is(':checked');
+                    break;
+                case 'iptvCustomM3U':
+                case 'iptvEpgUrls':
+                    value = field.val().replace(/\s+/g, '');
+                    field.val(value);
                     break;
                 case 'httpApiEnabled':
                     apiDataChanged = true;
@@ -575,6 +585,14 @@
                     $('.nav-hor.left li:first').click();
                     App.vent.trigger('settings:show');
                     if (AdvSettings.get('startScreen') === 'Anime') {
+                        $('select[name=start_screen]').change();
+                    }
+                    break;
+                case 'iptvTabEnable':
+                    App.vent.trigger('favorites:list');
+                    $('.nav-hor.left li:first').click();
+                    App.vent.trigger('settings:show');
+                    if (AdvSettings.get('startScreen') === 'Live TV') {
                         $('select[name=start_screen]').change();
                     }
                     break;

@@ -4,7 +4,7 @@
  * setup *
  ********/
 const defaultNwVersion = '0.86.0',
-  availablePlatforms = ['linux32', 'linux64', 'win32', 'win64', 'osx64'],
+  availablePlatforms = ['linux32', 'linux64', 'win32', 'win64', 'osx64', 'osxarm64'],
   releasesDir = 'build',
   nwFlavor = 'sdk';
 
@@ -27,6 +27,7 @@ const gulp = require('gulp'),
   pkJson = require('./package.json');
 
 const { detectCurrentPlatform } = require('nw-builder/dist/index.cjs');
+const os = require('os');
 
 const nwVersion = yargs.argv.nwVersion || defaultNwVersion;
 
@@ -37,12 +38,17 @@ const nwVersion = yargs.argv.nwVersion || defaultNwVersion;
 const parsePlatforms = () => {
   let detectedPlatform = detectCurrentPlatform(process);
   
+  // Detect ARM architecture on macOS
+  const isArmMac = process.platform === 'darwin' && (os.arch() === 'arm64' || process.arch === 'arm64');
+  
   // Map detected platform names to available platform names
   const platformMap = {
-    'osx32': 'osx64',  // macOS 32-bit detection should use 64-bit build
-    'osx64': 'osx64',
-    'darwin': 'osx64',  // Alternative macOS detection name
-    'darwin64': 'osx64',
+    'osx32': isArmMac ? 'osxarm64' : 'osx64',  // macOS 32-bit detection should use 64-bit build
+    'osx64': isArmMac ? 'osxarm64' : 'osx64',
+    'osxarm64': 'osxarm64',
+    'darwin': isArmMac ? 'osxarm64' : 'osx64',  // Alternative macOS detection name
+    'darwin64': isArmMac ? 'osxarm64' : 'osx64',
+    'darwin-arm64': 'osxarm64',
     'win32': 'win32',
     'win64': 'win64',
     'linux32': 'linux32',
@@ -52,6 +58,11 @@ const parsePlatforms = () => {
   // Use mapped platform if detected platform needs mapping
   if (platformMap[detectedPlatform] && detectedPlatform !== platformMap[detectedPlatform]) {
     detectedPlatform = platformMap[detectedPlatform];
+  }
+  
+  // Override for ARM Macs if detected platform is osx64
+  if (isArmMac && detectedPlatform === 'osx64') {
+    detectedPlatform = 'osxarm64';
   }
   
   const requestedPlatforms = (yargs.argv.platforms || detectedPlatform).split(','),
@@ -90,8 +101,9 @@ const parsePlatforms = () => {
 
   // Ensure at least one platform is selected
   if (validPlatforms.length === 0) {
-    // Default to current platform or osx64 for macOS
-    const defaultPlatform = process.platform === 'darwin' ? 'osx64' : 
+    // Default to current platform, use osxarm64 for ARM Macs
+    const isArmMac = process.platform === 'darwin' && (os.arch() === 'arm64' || process.arch === 'arm64');
+    const defaultPlatform = process.platform === 'darwin' ? (isArmMac ? 'osxarm64' : 'osx64') : 
                            process.platform === 'win32' ? 'win64' : 
                            process.platform === 'linux' ? 'linux64' : 'osx64';
     validPlatforms.push(defaultPlatform);
@@ -107,23 +119,71 @@ const parseReqDeps = () => {
       'yarn list --prod --json',
       {maxBuffer: 1024 * 500},
       (error, stdout, stderr) => {
-        // build array
-        let npmList = JSON.parse(stdout);
+        try {
+          // yarn list --json outputs multiple JSON objects (one per line)
+          // We need to parse each line and find the one with dependency tree data
+          const lines = stdout.split('\n').filter(line => line.trim());
+          let npmList = null;
+          
+          // Find the line with the dependency tree
+          for (const line of lines) {
+            try {
+              const parsed = JSON.parse(line);
+              // Look for the data structure with trees array
+              if (parsed.data && parsed.data.trees) {
+                npmList = parsed.data.trees;
+                break;
+              }
+              // Also check if it's a direct tree structure
+              if (parsed.trees) {
+                npmList = parsed.trees;
+                break;
+              }
+            } catch (e) {
+              // Skip invalid JSON lines
+              continue;
+            }
+          }
+          
+          // Fallback: if we can't parse yarn output, use package.json dependencies
+          if (!npmList || !Array.isArray(npmList)) {
+            console.warn('Could not parse yarn list output, using package.json dependencies');
+            const pkgJson = require('./package.json');
+            const deps = Object.keys(pkgJson.dependencies || {});
+            npmList = deps.map(name => {
+              // Remove version specifiers
+              name = name.replace(/@[\d.]+$/, '');
+              return './node_modules/' + name + '/**';
+            });
+          } else {
+            // format for nw-builder
+            npmList = npmList.map((obj) => {
+              let name = obj.name;
+              name = name.replace(/@[\d.]+$/, '');
+              return './node_modules/' + name + '/**';
+            });
+          }
 
-        // format for nw-builder
-        npmList = npmList.data.trees.map((obj) => {
-          let name = obj.name;
-          name = name.replace(/@[\d.]+$/, '');
-          return './node_modules/' + name + '/**';
-        });
+          // not know why it not add
+          npmList.push('./node_modules/cheerio/**');
 
-        // not know why it not add
-        npmList.push('./node_modules/cheerio/**');
-
-        // return
-        resolve(npmList);
+          // return
+          resolve(npmList);
+        } catch (parseError) {
+          console.error('Error parsing dependencies:', parseError);
+          // Fallback to package.json
+          const pkgJson = require('./package.json');
+          const deps = Object.keys(pkgJson.dependencies || {});
+          const npmList = deps.map(name => {
+            name = name.replace(/@[\d.]+$/, '');
+            return './node_modules/' + name + '/**';
+          });
+          npmList.push('./node_modules/cheerio/**');
+          resolve(npmList);
+        }
+        
         if (error || stderr) {
-          console.log(error);
+          console.log('yarn list warnings:', error || stderr);
         }
       }
     );
@@ -211,6 +271,131 @@ gulp.task('cleanForDist', (done) => {
 // nw-builder configuration
 // Using official NW.js source: https://dl.nwjs.io/ (default when URLs not specified)
 // Official manifest: https://nwjs.io/versions.json (default)
+
+// Extend Platforms to support osxarm64 (nw-builder 3.7.4 doesn't support it natively)
+const { Platforms } = require('nw-builder/dist/index.cjs');
+if (!Platforms.osxarm64) {
+  // Add osxarm64 platform based on osx64 configuration
+  Platforms.osxarm64 = {
+    needsZip: false,
+    getRunnable: function(version) {
+      const semverLib = require('semver');
+      return semverLib.satisfies(version, '>=0.12.0 || ~0.12.0-alpha') 
+        ? 'nwjs.app/Contents/MacOS/nwjs' 
+        : 'node-webkit.app/Contents/MacOS/node-webkit';
+    },
+    files: {
+      '<0.12.0-alpha': ['node-webkit.app'],
+      '>=0.12.0 || ~0.12.0-alpha': ['nwjs.app']
+    },
+    versionNameTemplate: 'v${ version }/${ name }-v${ version }-osx-arm64.zip'
+  };
+}
+
+// Patch nw-builder to map osxarm64 to osx-arm64 in version manifest
+// NW.js uses 'osx-arm64' in their manifest, but we use 'osxarm64' as platform name
+// We need to patch both resolveLatestVersion and checkVersion methods
+const semver = require('semver');
+const originalResolveLatestVersion = nwBuilder.prototype.resolveLatestVersion;
+const originalCheckVersion = nwBuilder.prototype.checkVersion;
+
+function mapOsxArm64Platform(version, flavor) {
+  if (version && version.platforms) {
+    const osxarm64Keys = [`osxarm64-${flavor}`, `osxarm64-${flavor === 'normal' ? 'sdk' : 'normal'}`];
+    const osxArm64Keys = [`osx-arm64-${flavor}`, `osx-arm64-${flavor === 'normal' ? 'sdk' : 'normal'}`];
+    
+    osxarm64Keys.forEach((key, index) => {
+      const sourceKey = osxArm64Keys[index];
+      if (!version.platforms[key] && version.platforms[sourceKey]) {
+        // Copy the URL from osx-arm64-* to osxarm64-*
+        version.platforms[key] = version.platforms[sourceKey];
+        console.log(`[ARM64 Mapping] Mapped ${sourceKey} -> ${key}: ${version.platforms[key]}`);
+      }
+    });
+  }
+  return version;
+}
+
+if (originalResolveLatestVersion) {
+  nwBuilder.prototype.resolveLatestVersion = function() {
+    const self = this;
+    return originalResolveLatestVersion.call(this).then((version) => {
+      return mapOsxArm64Platform(version, self.options.flavor || 'normal');
+    });
+  };
+}
+
+if (originalCheckVersion) {
+  nwBuilder.prototype.checkVersion = function() {
+    const self = this;
+    const result = originalCheckVersion.call(this);
+    // checkVersion stores version in self._version and returns a promise
+    // We need to intercept after _version is set to apply the mapping
+    if (result && typeof result.then === 'function') {
+      return result.then(() => {
+        // After checkVersion sets self._version, apply the mapping
+        if (self._version && self._version.platforms) {
+          const flavor = self._version.flavor || self.options.flavor || 'normal';
+          self._version = mapOsxArm64Platform(self._version, flavor);
+        }
+      });
+    }
+    return result;
+  };
+}
+
+// Also patch platformFilesForVersion to handle osxarm64 -> osx-arm64 mapping
+const originalPlatformFilesForVersion = nwBuilder.prototype.platformFilesForVersion;
+if (originalPlatformFilesForVersion) {
+  nwBuilder.prototype.platformFilesForVersion = function() {
+    const self = this;
+    // Ensure platform mapping is applied before checking
+    if (self._version && self._version.platforms) {
+      const flavor = self._version.flavor || self.options.flavor || 'normal';
+      self._version = mapOsxArm64Platform(self._version, flavor);
+    }
+    return originalPlatformFilesForVersion.call(this);
+  };
+}
+
+// Patch downloadNwjs to ensure platform mapping is applied before downloading
+const originalDownloadNwjs = nwBuilder.prototype.downloadNwjs;
+if (originalDownloadNwjs) {
+  nwBuilder.prototype.downloadNwjs = function() {
+    const self = this;
+    // Ensure platform mapping is applied before downloading
+    if (self._version && self._version.platforms) {
+      const flavor = self._version.flavor || self.options.flavor || 'normal';
+      self._version = mapOsxArm64Platform(self._version, flavor);
+    }
+    return originalDownloadNwjs.call(this);
+  };
+}
+
+// Simple fix: patch the platforms object after version creation to correct URLs
+// This is simpler than trying to patch the Version constructor
+function mapOsxArm64Platform(version, flavor) {
+  if (version && version.platforms) {
+    const osxarm64Keys = [`osxarm64-${flavor}`, `osxarm64-${flavor === 'normal' ? 'sdk' : 'normal'}`];
+    const osxArm64Keys = [`osx-arm64-${flavor}`, `osx-arm64-${flavor === 'normal' ? 'sdk' : 'normal'}`];
+
+    osxarm64Keys.forEach((key, index) => {
+      const sourceKey = osxArm64Keys[index];
+      if (!version.platforms[key] && version.platforms[sourceKey]) {
+        // Copy the URL from osx-arm64-* to osxarm64-*
+        let url = version.platforms[sourceKey];
+        // Fix URLs that have been mangled by fixPlatformName
+        url = url.replace('osx-arm-x64', 'osx-arm64');
+        // Fix the domain redirect issue - nwjs.io redirects to node-webkit.org
+        url = url.replace('https://dl.nwjs.io/', 'https://dl.node-webkit.org/');
+        version.platforms[key] = url;
+        console.log(`[ARM64 Mapping] Mapped ${sourceKey} -> ${key}: ${url}`);
+      }
+    });
+  }
+  return version;
+}
+
 const nw = new nwBuilder({
   files: [],
   buildDir: releasesDir,
@@ -384,7 +569,7 @@ gulp.task('compresszip', () => {
       return new Promise((resolve, reject) => {
         console.log('Packaging zip for: %s', platform);
         var sources = path.join('build', pkJson.name, platform);
-        if (platform.match(/osx64/) !== null) {
+        if (platform.match(/^osx/) !== null) {
           sources = path.join('build', pkJson.name, platform, '/**.app');
         }
         return gulp
@@ -476,7 +661,7 @@ gulp.task('mac-pkg', () => {
             return renameFile(
                 path.join(process.cwd(), releasesDir),
                 pkJson.name + '-' + pkJson.version + '.pkg',
-                pkJson.name + '-' + curVersion() + '-osx64' + nwSuffix() + '.pkg'
+                pkJson.name + '-' + curVersion() + '-' + platform + nwSuffix() + '.pkg'
             ).then(() => resolve());
         }).catch(() => {
             console.log('%s failed to package pkg', platform);

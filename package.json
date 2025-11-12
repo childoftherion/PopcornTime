@@ -22,15 +22,15 @@
     "test": "gulp test",
     "postinstall": "patch-package"
   },
-  "chromium-args": "--enable-node-worker --no-sandbox",
+  "chromium-args": "--enable-node-worker --no-sandbox --auto-open-devtools-for-tabs",
   "engines": {
     "yarn": ">= 1.0.0"
   },
   "window": {
     "title": "Popcorn Time",
     "icon": "src/app/images/icon.png",
-    "frame": false,
-    "toolbar": false,
+    "frame": true,
+    "toolbar": true,
     "min_width": 960,
     "min_height": 520,
     "resizable": true,
@@ -41,7 +41,8 @@
     "butter-provider/movie.js",
     "butter-provider/anime.js",
     "butter-provider/tv.js",
-    "butter-provider/yts.js"
+    "butter-provider/yts.js",
+    "butter-provider/iptv.js"
   ],
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6.4",
@@ -96,6 +97,8 @@
     "urijs": "^1.19.11",
     "video.js": "4.11.4",
     "videojs-youtube": "1.2.10",
+    "hls.js": "^1.4.10",
+    "shaka-player": "^4.16.9",
     "webtorrent": "^1.9.7",
     "webtorrent-health": "1.x.x"
   },

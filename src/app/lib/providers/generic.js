@@ -47,6 +47,7 @@
     var name = PO.prototype.config ? PO.prototype.config.name : null;
 
     if (!name) {
+      win.error('Provider missing name:', PO, PO.prototype.config);
       return win.error(PO, PO.prototype.config, 'doesn\'t have a name');
     }
 
@@ -62,12 +63,17 @@
     }
 
     registry[name] = PO;
+    win.info('Installed provider:', name);
 
     return name;
   }
 
   function getProviderFromRegistry(name) {
-    return registry[name];
+    win.info('getProviderFromRegistry called for:', name);
+    win.info('Registry keys:', Object.keys(registry));
+    var provider = registry[name];
+    win.info('Found provider in registry:', !!provider, 'for name:', name);
+    return provider;
   }
 
   function getProvider(name) {

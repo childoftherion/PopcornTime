@@ -13,6 +13,51 @@
         </div>
     </section>
 
+    <section id="livetv">
+        <div class="title"><%= i18n.__("Live TV") %></div>
+        <div class="content">
+            <span>
+                <input class="settings-checkbox" name="iptvUseAbuSource" id="iptvUseAbuSource" type="checkbox" <%=(Settings.iptvUseAbuSource? "checked='checked'":"")%>>
+                <label class="settings-label" for="iptvUseAbuSource"><%= i18n.__("Use AbuSAEEIDx Combined Playlist") %></label>
+                <em><i class="fas fa-exclamation-circle">&nbsp;&nbsp;</i><%= i18n.__("Adds merged channels from the combined auto-updating playlist") %></em>
+            </span>
+            <span>
+                <input class="settings-checkbox" name="iptvEnglishOnly" id="iptvEnglishOnly" type="checkbox" <%=(Settings.iptvEnglishOnly? "checked='checked'":"")%>>
+                <label class="settings-label" for="iptvEnglishOnly"><%= i18n.__("English-only channels") %></label>
+            </span>
+            <span>
+                <input class="settings-checkbox" name="iptvForceInternal" id="iptvForceInternal" type="checkbox" <%=(Settings.iptvForceInternal? "checked='checked'":"")%>>
+                <label class="settings-label" for="iptvForceInternal"><%= i18n.__("Use integrated player for Live TV") %></label>
+                <em><i class="fas fa-exclamation-circle">&nbsp;&nbsp;</i><%= i18n.__("Disable to allow external players fallback (e.g., VLC)") %></em>
+            </span>
+            <span>
+                <div class="opensubtitles-options">
+                    <p><%= i18n.__("Custom M3U Playlist URL(s)") %></p>
+                    <input type="text" size="61" id="iptvCustomM3U" name="iptvCustomM3U" list="iptvM3UExamples" value="<%= encodeURI(Settings.iptvCustomM3U) %>" placeholder="<%= i18n.__('Comma-separated list of M3U URLs') %>">
+                    <datalist id="iptvM3UExamples">
+                        <option value="https://iptv-org.github.io/iptv/index.m3u">
+                        <option value="https://iptv-org.github.io/iptv/countries/us.m3u">
+                        <option value="https://iptv-org.github.io/iptv/categories/sports.m3u">
+                        <option value="https://raw.githubusercontent.com/abusaeeidx/IPTV-Scraper-Zilla/main/combined-playlist.m3u">
+                    </datalist>
+                </div>
+            </span>
+            <span>
+                <input class="settings-checkbox" name="iptvEpgEnable" id="iptvEpgEnable" type="checkbox" <%=(Settings.iptvEpgEnable? "checked='checked'":"")%>>
+                <label class="settings-label" for="iptvEpgEnable"><%= i18n.__("Enable EPG (Program Guide)") %></label>
+            </span>
+            <span>
+                <div class="opensubtitles-options">
+                    <p><%= i18n.__("EPG XMLTV URL(s)") %></p>
+                    <input type="text" size="61" id="iptvEpgUrls" name="iptvEpgUrls" value="<%= encodeURI(Settings.iptvEpgUrls) %>" placeholder="<%= i18n.__('Comma-separated list of XMLTV URLs (e.g., https://example.com/guide.xml)') %>">
+                </div>
+            </span>
+            <span>
+                <em>* <%= i18n.__("After changing sources, use the Refresh button in the Live TV tab") %></em>
+            </span>
+        </div>
+    </section>
+
     <section id="user-interface">
         <div class="title"><%= i18n.__("User Interface") %></div>
         <div class="content">
@@ -50,6 +95,7 @@
                             Settings.moviesTabEnable ? arr_screens.push("Movies") : null;
                             Settings.seriesTabEnable ? arr_screens.push("TV Series") : null;
                             Settings.animeTabEnable ? arr_screens.push("Anime") : null;
+                            Settings.iptvTabEnable ? arr_screens.push("Live TV") : null;
                             Settings.favoritesTabEnable ? arr_screens.push("Favorites") : null;
                             Settings.watchedTabEnable ? arr_screens.push("Watched") : null;
                             Settings.activateWatchlist && App.Trakt.authenticated ? arr_screens.push("Watchlist") : null;
@@ -76,6 +122,9 @@
                 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                 <input class="settings-checkbox" name="animeTabEnable" id="animeTabEnable" type="checkbox" <%=(Settings.animeTabEnable? "checked='checked'":"")%>>
                 <label class="settings-label" for="animeTabEnable"><%= i18n.__("Anime") %></label>
+                &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+                <input class="settings-checkbox" name="iptvTabEnable" id="iptvTabEnable" type="checkbox" <%=(Settings.iptvTabEnable? "checked='checked'":"")%>>
+                <label class="settings-label" for="iptvTabEnable"><%= i18n.__("Live TV") %></label>
                 &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
                 <input class="settings-checkbox" name="favoritesTabEnable" id="favoritesTabEnable" type="checkbox" <%=(Settings.favoritesTabEnable? "checked='checked'":"")%>>
                 <label class="settings-label" for="favoritesTabEnable"><%= i18n.__("Favorites") %></label>

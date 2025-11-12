@@ -11,8 +11,10 @@ src/app/css/app.css
 
 # temp files
 .ideas/
-pids
 logs
+*.log
+docs/*
+pids
 results
 npm-debug.log
 .sass-cache
@@ -28,7 +30,6 @@ lib-cov
 *.bat
 *.db
 *.seed
-*.log
 *.csv
 *.dat
 *.out

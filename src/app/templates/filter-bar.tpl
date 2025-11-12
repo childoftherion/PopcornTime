@@ -94,6 +94,10 @@
     <li>
         <i id="filterbar-settings" class="fa fa-cog settings tooltipped" data-toggle="tooltip" data-placement="left" title="<%= i18n.__("Settings") %>"></i>
     </li>
+    <!-- Live TV Refresh -->
+    <li id="filterbar-refresh-li" style="display:none">
+        <i id="filterbar-refresh" class="fa fa-rotate-right tooltipped" data-toggle="tooltip" data-placement="left" title="<%= i18n.__("Refresh") %>"></i>
+    </li>
 </ul>
 <% if (Settings.activateTopPlayerSelector) { %>
 <ul class="nav nav-hor right">

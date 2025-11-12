@@ -38,15 +38,24 @@
   }
 
   function loadFromNPM(name, fn) {
+    win.info('Requiring module:', name);
     const P = require(name);
+    win.info('Module loaded:', name, 'type:', typeof P);
     return Promise.resolve(fn(P));
   }
 
   function loadProvidersJSON(fn) {
     return pkJson.providers.map(function(providerPath) {
-      win.info('Loaded provider:', providerPath);
-      return loadFromNPM(`./${providerPath}`, fn);
-    });
+      win.info('Loading provider:', providerPath);
+      try {
+        var result = loadFromNPM(`./${providerPath}`, fn);
+        win.info('Successfully loaded provider:', providerPath, 'result:', result);
+        return result;
+      } catch (error) {
+        win.error('Failed to load provider:', providerPath, 'error:', error.message, error.stack);
+        return null;
+      }
+    }).filter(function(result) { return result !== null; });
   }
 
   function loadFromPackageJSON(regex, fn) {
@@ -71,7 +80,30 @@
   function loadNpmSettings() {
     return Promise.all(
       loadFromPackageJSON(/butter-settings-/, function(settings) {
+        // Preserve existing providers (especially iptv) when merging settings
+        var existingProviders = Settings.providers;
+        var iptvProvider = existingProviders && existingProviders.iptv;
+        win.info('Before settings merge, existing providers:', existingProviders);
+        win.info('IPTV provider to preserve:', iptvProvider);
+        
         Settings = _.extend(Settings, settings);
+        
+        // Always merge providers to preserve iptv
+        if (settings.providers && existingProviders) {
+          Settings.providers = _.extend({}, existingProviders, settings.providers);
+          win.info('Merged providers:', Settings.providers);
+        } else if (existingProviders) {
+          Settings.providers = existingProviders;
+          win.info('Preserved existing providers:', Settings.providers);
+        }
+        
+        // Ensure iptv is always present if it was there before
+        if (iptvProvider && !Settings.providers.iptv) {
+          Settings.providers.iptv = iptvProvider;
+          win.info('Restored iptv provider:', Settings.providers.iptv);
+        }
+        
+        win.info('Final Settings.providers after merge:', Settings.providers);
       })
     );
   }
@@ -92,30 +124,54 @@
     .then(loadProviders)
     .then(loadProvidersDelayed)
     .then(function(values) {
+      win.info('About to process Settings.providers keys:', _.keys(Settings.providers));
+      win.info('Settings.providers.iptv exists:', !!Settings.providers.iptv);
+      if (Settings.providers.iptv) {
+        win.info('Settings.providers.iptv:', Settings.providers.iptv);
+      }
       return _.filter(
         _.keys(Settings.providers).map(function(type) {
+          win.info('Bootstrap processing provider type:', type);
+          // Skip string providers (subtitle, metadata, torrentCache)
+          if (typeof Settings.providers[type] === 'string') {
+            win.info('Skipping string provider in bootstrap:', type);
+            return { provider: null, type: type };
+          }
+          var provider = App.Config.getProviderForType(type);
+          win.info('Got provider for type', type, ':', provider);
           return {
-            provider: App.Config.getProviderForType(type),
+            provider: provider,
             type: type
           };
         }),
         function(p) {
+          win.info('Filtering provider:', p.type, 'has provider:', !!p.provider, 'provider type:', typeof p.provider);
+          // Allow providers that are arrays (even if empty) or objects
+          if (Array.isArray(p.provider)) {
+            win.info('Provider is array, length:', p.provider.length, 'first element:', p.provider[0]);
+            return p.provider.length > 0 && p.provider[0] !== null && p.provider[0] !== undefined;
+          }
           return p.provider;
         }
       );
     })
     .then(function(providers) {
+      win.info('Bootstrap providers after filtering:', providers);
+      win.info('Settings.providers at bootstrap time:', Settings.providers);
       App.TabTypes = {};
 
       _.each(providers, function(provider) {
         var p = Settings.providers[provider.type];
         if (!p.name) {
+          win.info('Skipping provider', provider.type, 'because no name');
           return;
         }
 
         App.TabTypes[provider.type] = p.name;
+        win.info('Added tab type:', provider.type, '=', p.name);
       });
 
+      win.info('Final App.TabTypes:', App.TabTypes);
       return providers;
     });
 })(window.App);

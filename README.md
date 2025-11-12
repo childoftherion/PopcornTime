@@ -1,6 +1,6 @@
 <h1 align="center">
   <br>
-  <a href="https://popcorn-time.site"><img src="https://avatars2.githubusercontent.com/u/7267937?s=200" alt="Popcorn Time" width="200"></a>
+  <a href="https://github.com/childoftherion/PopcornTime"><img src="https://avatars2.githubusercontent.com/u/7267937?s=200" alt="Popcorn Time" width="200"></a>
   <br>
   Popcorn Time
   <br>
@@ -9,103 +9,71 @@
 
 <h4 align="center">A multi-platform, free software BitTorrent client that includes an integrated media player.</h4>
 
+<div align="center">
+
+> **⚠️ This is a maintained fork of Popcorn Time**  
+> The original Popcorn Time project is no longer maintained, and the official website ([popcorn-time.site](https://popcorn-time.site)) is offline. This fork continues development and maintenance to keep Popcorn Time alive and functional.
+
+</div>
+
+<div align="center">
+
+⚠️ **Important Note for IPTV Users**: The integrated PopcornTime player does not yet support Live IPTV streams. For Live TV streaming, you must use **VLC Media Player** as an external player. Please ensure VLC is installed on your system before attempting to play IPTV channels.
+
+</div>
+
 <p align="center">
-  <a href="https://github.com/childoftherion/PopcornTime/releases/latest"><img src="https://img.shields.io/github/v/release/childoftherion/PopcornTime?color=brightgreen&label=latest%20release"></a>
-  <a href="https://github.com/childoftherion/PopcornTime/releases/latest"><img src="https://img.shields.io/github/release-date/childoftherion/PopcornTime?label="></a>
-  <a href="https://github.com/childoftherion/PopcornTime/compare/master...development"><img src="https://img.shields.io/github/commits-since/childoftherion/PopcornTime/latest?label=commits%20since"></a>
   <a href="https://github.com/childoftherion/PopcornTime/commit/development"><img src="https://img.shields.io/github/last-commit/childoftherion/PopcornTime?label=latest%20commit"></a>
-  <a href="https://github.com/childoftherion/PopcornTime/actions"><img src="https://img.shields.io/github/actions/workflow/status/childoftherion/PopcornTime/build.yml?branch=development&label=latest%20build"></a><br>
-  <a href="https://popcorn-time.site"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=popcorn-time.site&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fpopcorn-time.site"></a>
+  <a href="https://github.com/childoftherion/PopcornTime/actions"><img src="https://img.shields.io/github/actions/workflow/status/childoftherion/PopcornTime/build.yml?branch=development&label=build%20status"></a><br>
   <a href="https://github.com/childoftherion"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=github&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fchildoftherion"></a>
   <a href="https://www.reddit.com/r/PopCornTimeApp"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=reddit&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fwww.reddit.com%2Fr%2Fpopcorntimeapp%2F"></a>
   <a href="https://github.com/childoftherion/PopcornTime/wiki/"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=wiki&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fchildoftherion%2FPopcornTime%2Fwiki%2F"></a>
   <a href="https://github.com/childoftherion/PopcornTime/wiki/FAQ"><img src="https://img.shields.io/website?down_color=red&down_message=offline&label=faq&up_color=brightgreen&up_message=online&url=https%3A%2F%2Fgithub.com%2Fchildoftherion%2FPopcornTime%2Fwiki%2FFAQ"></a>
 
-<h4 align="center">Visit the project's website at <a href="https://popcorn-time.site">popcorn-time.site</a></h4>
+<h4 align="center">🔨 This project requires building from source - see <a href="#getting-started">Getting Started</a> below</h4>
 
 ***
 
-## Install
+## About This Fork
 
-### Windows:
-Download and install:
-  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/childoftherion/PopcornTime/releases)
-  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/childoftherion/PopcornTime/actions)
+This is a **maintained fork** of the original Popcorn Time project. The original project is no longer actively maintained, and the official website ([popcorn-time.site](https://popcorn-time.site)) has been offline. This fork continues development to:
 
+- ✅ Keep Popcorn Time functional and up-to-date
+- ✅ Fix bugs and security issues
+- ✅ Add new features and improvements
+- ✅ Maintain compatibility with modern systems
+- ✅ Provide ongoing support for the community
 
-### macOS:
-Download and install:
-  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/childoftherion/PopcornTime/releases)
-  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/childoftherion/PopcornTime/actions)
+**⚠️ Important: This project does not provide pre-built releases. Users must build from source code. See the [Getting Started](#getting-started) section below for build instructions.**
 
-Easily install Popcorn Time via _[Homebrew](https://brew.sh) ([Cask](https://docs.brew.sh/Cask-Cookbook)):_
-  ~~~ rb
-  brew tap childoftherion/PopcornTime https://github.com/childoftherion/PopcornTime.git
-  #export HOMEBREW_POPCORN_TIME_BUILD=false
-  brew install --cask popcorn-time #--no-quarantine
-  ~~~
+***
 
-Also, if you keep a [_Brewfile_](https://github.com/Homebrew/homebrew-bundle#usage), you can add something like this:
-  ~~~ rb
-  repo = "childoftherion/PopcornTime"
-  tap repo, "https://github.com/#{repo}.git"
-  #ENV["HOMEBREW_POPCORN_TIME_BUILD"] = "false"
-  cask "popcorn-time" #, args: { "no-quarantine": true }
-  ~~~
-
-#### Apple Silicon:
-
-If you have Apple Silicon (M-series chips), you need to use the `arm64` release. Apple Silicon apps are required to be signed and notarised with an Apple developer account. So it is necessary to manually remove the quarantine flag:
-
-```
-xattr -c "/Applications/Popcorn-Time.app/"
-```
-
-
-### Linux - Debian/Ubuntu based distros:
-Download and install:
-  * **Latest release**: check [popcorn-time.site](https://popcorn-time.site) or the repo's [releases page](https://github.com/childoftherion/PopcornTime/releases)
-  * Or **latest dev build (for testers)**: check the repo's [actions page](https://github.com/childoftherion/PopcornTime/actions)
-
-Via .deb package:
-
-  _**Firstly, be aware** in some cases, missings dependencies packages (libatomic1, libgconf-2-4, libcanberra-gtk-module) were reported to be required for the app to works.  
-  **If the app don't start for you too**, in this case, **try `sudo apt update && sudo apt install libatomic1 libgconf-2-4 libcanberra-gtk-module`** to be sure your system have the required dependencies._
-
-Via archive and command line (tested on ubuntu 18.04 and 20.04):
-  1. Download Popcorn Time archive from the github repo for the **latest release** :
-  `wget -c https://github.com/childoftherion/PopcornTime/releases/download/v0.5.1/Popcorn-Time-0.5.1-linux64.zip`
-  2. Create popcorn-time folder in /opt/:  
-  `sudo mkdir /opt/popcorn-time`  
-  3. Install unzip && dependencies (they should not be always required but some users needed them to make Popcorn Time working):  
-  `sudo apt update && sudo apt install unzip libcanberra-gtk-module libgconf-2-4 libatomic1`  
-  4. Extract the zip in /opt/popcorn-time:  
-  `sudo unzip Popcorn-Time-0.5.1-linux64.zip -d /opt/popcorn-time`
-  5. Create symlink of Popcorn-Time in /usr/bin:  
-  `sudo ln -sf /opt/popcorn-time/Popcorn-Time /usr/bin/popcorn-time`  
-  6. Create .desktop file (so the launcher):  
-  `sudo nano /usr/share/applications/popcorntime.desktop`  
-  7. and copy paste the following text in the editor and save  
-  ```desktop
-  [Desktop Entry]
-  Version = 1.0
-  Type = Application
-  Terminal = false
-  Name = Popcorn Time
-  Exec = /usr/bin/popcorn-time
-  Icon = /opt/popcorn-time/src/app/images/icon.png
-  Categories = Application;
-  ```
-
-
+<a name="getting-started"></a>
 ## Getting Started
 
-If you're comfortable getting up and running from a `git clone`, this method is for you.
+**⚠️ This project requires building from source. Pre-built binaries are not provided.**
+
+You must build Popcorn Time from source code to use it. Follow the instructions below for your platform.
+
+### Prerequisites
+
+Before building, ensure you have the following installed:
+- **Node.js** (v14 or higher recommended)
+- **Yarn** package manager
+- **Git**
+- Platform-specific build tools (see below)
+
+### Clone the Repository
+
+```bash
+git clone https://github.com/childoftherion/PopcornTime.git
+cd PopcornTime
+```
 
 The [development](https://github.com/childoftherion/PopcornTime/tree/development) branch contains the latest changes.  
-The [master](https://github.com/childoftherion/PopcornTime/tree/master) branch contains the latest release.
+The [master](https://github.com/childoftherion/PopcornTime/tree/master) branch contains the stable codebase.
 
-#### Quickstart:
+### Quickstart:
 
 1. `yarn start`
 
@@ -120,7 +88,28 @@ Optionally, you may simply run `./make_popcorn.sh` if you are on a linux or mac 
 
 Full instructions & troubleshooting tips can be found in the [Contributing Guide](docs/Contributing.md#contributing-to-popcorn-time).
 
-#### Building redistributable packages/installers:
+### Platform-Specific Build Requirements
+
+#### Windows:
+- Install [Node.js](https://nodejs.org/) and [Yarn](https://yarnpkg.com/)
+- Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/#build-tools-for-visual-studio-2022) or Visual Studio with C++ build tools
+- Run the build commands from PowerShell or Command Prompt
+
+#### macOS:
+- Install [Node.js](https://nodejs.org/) and [Yarn](https://yarnpkg.com/)
+- Install [Xcode Command Line Tools](https://developer.apple.com/xcode/): `xcode-select --install`
+- For Apple Silicon (M-series), ensure you're using the correct Node.js architecture
+
+#### Linux (Debian/Ubuntu):
+- Install Node.js and Yarn
+- Install build dependencies:
+  ```bash
+  sudo apt update
+  sudo apt install build-essential libnss3-dev libatk-bridge2.0-dev libdrm2 libxkbcommon-dev libgbm-dev libasound2-dev
+  ```
+- Some users may also need: `libatomic1 libgconf-2-4 libcanberra-gtk-module`
+
+### Building Redistributable Packages/Installers:
 
 1. `yarn config set yarn-offline-mirror ./node_modules/`
 2. `yarn install --ignore-engines`
@@ -132,14 +121,36 @@ Full instructions & troubleshooting tips can be found in the [Contributing Guide
 Redistributable packages are saved into `build/` subfolder.
 
 
+## Important Notes
+
+### IPTV/Live TV Streaming
+
+**The integrated PopcornTime player does not yet support Live IPTV streams.**
+
+For Live TV streaming functionality:
+- **You must use VLC Media Player** as an external player
+- Ensure VLC is installed on your system before attempting to play IPTV channels
+- IPTV streams will automatically route to VLC when available
+- If VLC is not detected, you will receive a notification prompting you to install it
+
+The integrated player works perfectly for:
+- ✅ Torrent-based movies and TV shows
+- ✅ YouTube videos
+- ✅ Downloaded media files
+
+For Live IPTV streams, VLC provides the best compatibility and playback experience.
+
+
 ## Getting Involved
+
 Want to report a bug, request a feature, contribute to or translate Popcorn Time?  
 Check out our in-depth guide to [Contributing to Popcorn Time](docs/Contributing.md#contributing-to-popcorn-time). We need all the help we can get!  
-You can also join our [community](README.md#community) to keep up-to-date and meet other developers.  
+You can also join our [community](README.md#community) to keep up-to-date and meet other developers.
 
 
 <a name="community"></a>
 ## Community
+
 Keep track of Popcorn Time development and community activity.
   * Read and contribute to the official [Popcorn Time Wiki](https://github.com/childoftherion/PopcornTime/wiki/).
   * Join in discussions on [r/PopCornTimeApp](https://www.reddit.com/r/PopcornTimeApp).
@@ -150,18 +161,21 @@ Keep track of Popcorn Time development and community activity.
 
 
 ## Versioning
-For transparency and insight into our release cycle, and for striving to maintain backward compatibility, Popcorn Time will be maintained according to the [Semantic Versioning](http://semver.org/) guidelines as much as possible.
 
-Releases will be numbered with the following format:
+For transparency and insight into our development cycle, and for striving to maintain backward compatibility, Popcorn Time follows [Semantic Versioning](http://semver.org/) guidelines for version tracking in the codebase.
+
+Version numbers follow the format:
 
 `<major>.<minor>.<patch>-<build>`
 
-Constructed with the following guidelines:
+Guidelines:
 
-* A new *major* release indicates a large change where backward compatibility is broken.
-* A new *minor* release indicates a normal change that maintains backward compatibility.
-* A new *patch* release indicates a bugfix or small change which does not affect compatibility.
-* A new *build* release indicates this is a pre-release of the version.
+* A new *major* version indicates a large change where backward compatibility is broken.
+* A new *minor* version indicates a normal change that maintains backward compatibility.
+* A new *patch* version indicates a bugfix or small change which does not affect compatibility.
+* A *build* suffix indicates development/pre-release builds.
+
+**Note**: Since this project does not provide pre-built releases, version numbers are used for code organization and tracking development progress. Users build from the latest source code.
 
 
 ***
@@ -176,4 +190,6 @@ You should have received a copy of the GNU General Public License along with thi
 
 ***
 
-Copyright © 2025 Popcorn Time Project - Released under the [GPL v3 license](LICENSE.txt).
+Copyright © 2025 Popcorn Time Project (Maintained Fork) - Released under the [GPL v3 license](LICENSE.txt).
+
+**Note**: This is a maintained fork. The original Popcorn Time project is no longer actively maintained.

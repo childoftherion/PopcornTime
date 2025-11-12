@@ -1,6 +1,10 @@
 (function (App) {
     'use strict';
 
+    var DEFAULT_IPTV_VIDEO_CODEC = 'avc1.64001E';
+    var DEFAULT_IPTV_AUDIO_CODEC = 'mp4a.40.2';
+    var HLS_EXTENSION_PATTERN = /\.m3u8?($|\?)/i;
+
     var _this;
     var Player = Marionette.View.extend({
         template: '#player-tpl',
@@ -21,7 +25,8 @@
             play: '#osd_play',
             minimizeIcon: '.minimize-icon',
             maximizeIcon: '.maximize-icon',
-            maxPlayCtrlIcon: '#max_play_ctrl'
+            maxPlayCtrlIcon: '#max_play_ctrl',
+            video: '#video_player'
         },
 
         events: {
@@ -52,12 +57,31 @@
             this.listenTo(this.model, 'change:active_peers', this.updateActivePeers);
             this.listenTo(this.model, 'change:downloaded', this.updateDownloaded);
 
+            this.isRawIPTVPlayer = false;
+            this.rawIptvVideoElement = null;
+            this.rawIptvPlayer = null;
+            this._iptvCodecOverrides = {};
+            this.hlsInstance = null;
+            this.shakaPlayer = null;
+            this.shakaFailed = false;
+            this._iptvEventListeners = [];
+            this._iptvAttempted = {};
+            this._iptvVideoEl = null;
+            this.iptvSource = null;
+
             this.inFullscreen = win.isFullscreen;
             this.playerWasReady = false;
             this.remaining = false;
             this.createdRemaining = false;
             this.firstPlay = true;
             this.boundedMouseScroll = this.mouseScroll.bind(this);
+            
+            // IPTV playback recovery tracking
+            this.iptvRecoveryAttempts = 0;
+            this.maxRecoveryAttempts = 3;
+            this.currentPlaybackMethod = null; // 'native', 'hlsjs', or 'vlc'
+            this.nativeHlsFailed = false;
+            this.hlsjsFailed = false;
 
             this.zoom = 1.0;
 
@@ -211,16 +235,19 @@
             if (type === 'episode') {
                 type = 'show';
             }
-            if (this.video.currentTime() / this.video.duration() >= 0.8 && type !== undefined && this.model.get('metadataCheckRequired') !== false) {
-                App.vent.trigger(type + ':watched', this.model.attributes, 'database');
-            }
+            // Check if video is available before accessing its properties
+            if (this.video && this.video.currentTime && this.video.duration) {
+                if (this.video.currentTime() / this.video.duration() >= 0.8 && type !== undefined && this.model.get('metadataCheckRequired') !== false) {
+                    App.vent.trigger(type + ':watched', this.model.attributes, 'database');
+                }
 
-            // remember position
-            if (this.video.currentTime() / this.video.duration() < 0.8) {
-                AdvSettings.set('lastWatchedTitle', this.model.get('title'));
-                AdvSettings.set('lastWatchedTime', this.video.currentTime() - 5);
-            } else {
-                AdvSettings.set('lastWatchedTime', false);
+                // remember position
+                if (this.video.currentTime() / this.video.duration() < 0.8) {
+                    AdvSettings.set('lastWatchedTitle', this.model.get('title'));
+                    AdvSettings.set('lastWatchedTime', this.video.currentTime() - 5);
+                } else {
+                    AdvSettings.set('lastWatchedTime', false);
+                }
             }
 
             this.ui.pause.dequeue();
@@ -232,6 +259,11 @@
 
             App.vent.trigger('preload:stop');
             App.vent.trigger('stream:stop');
+
+            this.destroyHlsInstance();
+            this.destroyShakaPlayer();
+            this.clearIptvListeners();
+            this._iptvVideoEl = null;
 
             var vjsPlayer = document.getElementById('video_player');
             if (vjsPlayer) {
@@ -500,43 +532,87 @@
                     });
 
             } else {
-                this.video = videojs('video_player', {
-                    nativeControlsForTouch: false,
-                    trackTimeOffset: 0,
-                    plugins: {
-                        biggerSubtitle: {},
-                        smallerSubtitle: {},
-                        customSubtitles: {},
-                        progressTips: {}
+                var isIPTV = this.model.get('torrentModel') && this.model.get('torrentModel').get('type') === 'iptv';
+
+                if (isIPTV) {
+                    var videoEl = this.initializeIptvRawVideo();
+                    var wrappers = this.createIptvWrappers(videoEl);
+                    this.isRawIPTVPlayer = true;
+                    this.rawIptvVideoElement = videoEl;
+                    this.rawIptvPlayer = wrappers.player;
+                    this.video = wrappers.video;
+                    this.player = wrappers.player;
+                    this.ui.video = $(videoEl);
+
+                    if (typeof this.player.usingNativeControls === 'function') {
+                        this.player.usingNativeControls(false);
                     }
-                }).ready(function () {
-                    that.playerWasReady = Date.now();
-                });
+
+                    this.video.ready(function () {
+                        that.playerWasReady = Date.now();
+                        win.info('IPTV: Raw player wrapper ready, initializing HLS pipeline.');
+                    });
+                } else {
+                    this.video = videojs('video_player', {
+                        nativeControlsForTouch: false,
+                        trackTimeOffset: 0,
+                        preload: 'auto',
+                        plugins: {
+                            biggerSubtitle: {},
+                            smallerSubtitle: {},
+                            customSubtitles: {},
+                            progressTips: {}
+                        }
+                    });
+
+                    this.video.ready(function () {
+                        that.playerWasReady = Date.now();
+                    });
+
+                    this.player = this.video.player();
+                }
+
                 $('head > title').text(this.model.get('title') + ' - Popcorn-Time' );
             }
-            this.player = this.video.player();
+            if (!this.player && this.video && typeof this.video.player === 'function') {
+                this.player = this.video.player();
+            }
             App.PlayerView = this;
+
+            if (this.model.get('torrentModel') && this.model.get('torrentModel').get('type') === 'iptv') {
+                var iptvSrc = this.decodeIptvUrl(this.model.get('src'));
+                if (iptvSrc) {
+                    var self = this;
+                    this.video.ready(function () {
+                        self.setupIPTVStream(iptvSrc);
+                    });
+                }
+            }
 
             /* The following is a hack to make VideoJS listen to
              *  mouseup instead of mousedown for pause/play on the
              *  video element. Stops video pausing/playing when
              *  dragged. TODO: #fixit!
              */
-            this.player.tech.off('mousedown');
-            this.player.tech.on('mouseup', function (event) {
-                if (event.target.origEvent) {
-                    if (!event.target.origEvent.originalEvent.defaultPrevented) {
+            if (this.player && this.player.tech) {
+                this.player.tech.off('mousedown');
+                this.player.tech.on('mouseup', function (event) {
+                    if (event.target.origEvent) {
+                        if (!event.target.origEvent.originalEvent.defaultPrevented) {
+                            that.player.tech.onClick(event);
+                        }
+                        // clean up after ourselves
+                        delete event.target.origEvent;
+                    } else {
                         that.player.tech.onClick(event);
                     }
-                    // clean up after ourselves
-                    delete event.target.origEvent;
-                } else {
-                    that.player.tech.onClick(event);
-                }
-            });
+                });
+            }
 
             // Force custom controls
-            this.player.usingNativeControls(false);
+            if (!this.isRawIPTVPlayer && this.player && typeof this.player.usingNativeControls === 'function') {
+                this.player.usingNativeControls(false);
+            }
 
             // Local subtitle hack
             App.vent.on('customSubtitles:added', function (subpath) {
@@ -553,12 +629,20 @@
                 });
             });
 
-            this.player.on('ended', this.onPlayerEnded.bind(this));
-            this.player.one('play', this.onPlayerFirstPlay.bind(this));
-            this.player.on('loadeddata', this.onPlayerReady.bind(this));
-            this.player.on('play', this.onPlayerPlay.bind(this));
-            this.player.on('pause', this.onPlayerPause.bind(this));
-            this.player.on('error', this.onPlayerError.bind(this));
+            if (this.player && typeof this.player.on === 'function') {
+                this.player.on('ended', this.onPlayerEnded.bind(this));
+                if (typeof this.player.one === 'function') {
+                    this.player.one('play', this.onPlayerFirstPlay.bind(this));
+                } else {
+                    this.player.on('play', this.onPlayerFirstPlay.bind(this));
+                }
+                this.player.on('loadeddata', this.onPlayerReady.bind(this));
+                this.player.on('play', this.onPlayerPlay.bind(this));
+                this.player.on('pause', this.onPlayerPause.bind(this));
+                this.player.on('error', this.onPlayerError.bind(this));
+            } else {
+                win.warn('Player: Unable to register event listeners, player interface missing.');
+            }
 
             this.metadataCheck();
 
@@ -1162,6 +1246,9 @@
         },
 
         adjustVolume: function (i) {
+            if (!this.player || !this.player.volume) {
+                return;
+            }
             var v = this.player.volume();
             this.player.volume((v + i).toFixed(1));
             var v2 = this.player.volume();
@@ -1261,6 +1348,37 @@
             }
         },
 
+        showPlayButtonOverlay: function (videoEl) {
+            var container = document.getElementById('video_player');
+            if (!container) return;
+            
+            // Remove existing play button if any
+            var existingBtn = container.querySelector('.iptv-play-button');
+            if (existingBtn) {
+                existingBtn.remove();
+            }
+            
+            // Create play button overlay
+            var playBtn = document.createElement('button');
+            playBtn.className = 'iptv-play-button';
+            playBtn.innerHTML = '<i class="fa fa-play"></i> ' + i18n.__('Click to Play');
+            playBtn.style.cssText = 'position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); ' +
+                'z-index: 10000; padding: 15px 30px; font-size: 18px; background: rgba(0,0,0,0.8); ' +
+                'color: white; border: 2px solid white; border-radius: 5px; cursor: pointer; ' +
+                'font-family: inherit;';
+            
+            playBtn.onclick = function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                videoEl.play().catch(function(err) {
+                    win.error('Play failed after user interaction:', err);
+                });
+                playBtn.remove();
+            };
+            
+            container.appendChild(playBtn);
+        },
+
         onBeforeDestroy: function () {
             if (this.model.get('type') === 'video/youtube') { // XXX Sammuel86 Trailer UI Show FIX/HACK -START
                 $('.trailer_mouse_catch').remove();
@@ -1278,11 +1396,916 @@
             Mousetrap.bind('ctrl+v', function (e) {
             });
             App.vent.trigger('player:close');
-            var vjsPlayer = document.getElementById('video_player');
-            if (vjsPlayer) {
-                videojs(vjsPlayer).dispose();
+            
+            this.destroyHlsInstance();
+            this.destroyShakaPlayer();
+            this.clearIptvListeners();
+            this._iptvVideoEl = null;
+            
+            if (this.isRawIPTVPlayer) {
+                if (this.rawIptvVideoElement) {
+                    try {
+                        this.rawIptvVideoElement.pause();
+                        this.rawIptvVideoElement.removeAttribute('src');
+                        this.rawIptvVideoElement.load();
+                    } catch (e) {
+                        win.warn('IPTV: Error cleaning raw video element:', e);
+                    }
+                }
+                this.rawIptvVideoElement = null;
+                this.rawIptvPlayer = null;
+                this.isRawIPTVPlayer = false;
+            } else {
+                var vjsPlayer = document.getElementById('video_player');
+                if (vjsPlayer && typeof videojs !== 'undefined') {
+                    videojs(vjsPlayer).dispose();
+                }
             }
-        }
+        },
+
+        decodeIptvUrl: function(raw) {
+            if (!raw || typeof raw !== 'string') {
+                return '';
+            }
+
+            try {
+                var tempDiv = document.createElement('div');
+                tempDiv.innerHTML = raw;
+                return tempDiv.textContent || tempDiv.innerText || raw;
+            } catch (e) {
+                return raw.replace(/&amp;/g, '&')
+                          .replace(/&lt;/g, '<')
+                          .replace(/&gt;/g, '>')
+                          .replace(/&quot;/g, '"')
+                          .replace(/&#39;/g, "'");
+            }
+        },
+
+        isHlsStream: function(src) {
+            if (!src) {
+                return false;
+            }
+            if (HLS_EXTENSION_PATTERN.test(src)) {
+                return true;
+            }
+            var type = this.model.get('type');
+            return type === 'application/vnd.apple.mpegurl' || type === 'application/x-mpegURL';
+        },
+
+        prepareIPTVVideoElement: function() {
+            var container = document.getElementById('video_player');
+            if (!container) {
+                return;
+            }
+
+            container.querySelectorAll('source').forEach(function(source) {
+                source.remove();
+            });
+
+            var videoEl = container.tagName === 'VIDEO' ? container : container.querySelector('video');
+            if (videoEl) {
+                videoEl.removeAttribute('src');
+                videoEl.src = '';
+                try {
+                    videoEl.load();
+                } catch (e) {
+                    // ignore load errors during preparation
+                }
+            }
+        },
+
+        initializeIptvRawVideo: function() {
+            this.prepareIPTVVideoElement();
+
+            var container = document.getElementById('video_player');
+            var videoEl = container && container.tagName === 'VIDEO' ? container :
+                (container ? container.querySelector('video') : null);
+
+            if (!videoEl) {
+                videoEl = document.createElement('video');
+                videoEl.className = 'iptv-video-element';
+                if (container) {
+                    container.innerHTML = '';
+                    container.appendChild(videoEl);
+                } else {
+                    document.body.appendChild(videoEl);
+                }
+            }
+
+            videoEl.controls = false;
+            videoEl.autoplay = false;
+            videoEl.preload = 'auto';
+            videoEl.setAttribute('playsinline', 'true');
+            videoEl.setAttribute('webkit-playsinline', 'true');
+            videoEl.muted = true;
+            try {
+                videoEl.crossOrigin = 'anonymous';
+            } catch (e) {
+                // ignore
+            }
+
+            win.info('IPTV: Initialized raw HTML5 video element for playback.');
+            return videoEl;
+        },
+
+        createIptvWrappers: function(videoEl) {
+            var self = this;
+
+            var playerWrapper = {
+                tech: null,
+                scrubbing: false,
+                usingNativeControls: function(value) {
+                    if (typeof value !== 'undefined') {
+                        videoEl.controls = !!value;
+                    }
+                    return videoEl.controls;
+                },
+                on: function(event, handler) {
+                    videoEl.addEventListener(event, handler);
+                },
+                off: function(event, handler) {
+                    videoEl.removeEventListener(event, handler);
+                },
+                one: function(event, handler) {
+                    var wrapped = function(e) {
+                        videoEl.removeEventListener(event, wrapped);
+                        handler.call(videoEl, e);
+                    };
+                    videoEl.addEventListener(event, wrapped);
+                },
+                trigger: function(eventName) {
+                    var evt = new Event(eventName, { bubbles: true, cancelable: true });
+                    videoEl.dispatchEvent(evt);
+                },
+                currentTime: function(value) {
+                    if (typeof value !== 'undefined') {
+                        var num = parseFloat(value);
+                        if (!isNaN(num)) {
+                            videoEl.currentTime = num;
+                        }
+                    }
+                    return videoEl.currentTime || 0;
+                },
+                duration: function() {
+                    return videoEl.duration || 0;
+                },
+                pause: function() {
+                    videoEl.pause();
+                },
+                play: function() {
+                    return videoEl.play();
+                },
+                volume: function(value) {
+                    if (typeof value !== 'undefined') {
+                        var num = parseFloat(value);
+                        if (!isNaN(num)) {
+                            videoEl.volume = Math.max(0, Math.min(1, num));
+                        }
+                    }
+                    return videoEl.volume;
+                },
+                muted: function(value) {
+                    if (typeof value !== 'undefined') {
+                        videoEl.muted = !!value;
+                    }
+                    return videoEl.muted;
+                },
+                playbackRate: function(value) {
+                    if (typeof value !== 'undefined') {
+                        var num = parseFloat(value);
+                        if (!isNaN(num)) {
+                            videoEl.playbackRate = num;
+                        }
+                    }
+                    return videoEl.playbackRate;
+                },
+                userActive: function() {
+                    return true;
+                },
+                el: function() {
+                    return videoEl;
+                }
+            };
+
+            var videoWrapper = {
+                el: function() {
+                    return videoEl;
+                },
+                ready: function(callback) {
+                    // Raw IPTV player should not wait for metadata before invoking setup callbacks
+                    setTimeout(function() {
+                        callback.call(videoEl);
+                    }, 0);
+                },
+                play: function() {
+                    return videoEl.play();
+                },
+                pause: function() {
+                    videoEl.pause();
+                },
+                currentTime: function(value) {
+                    if (typeof value !== 'undefined') {
+                        var num = parseFloat(value);
+                        if (!isNaN(num)) {
+                            videoEl.currentTime = num;
+                        }
+                    }
+                    return videoEl.currentTime || 0;
+                },
+                duration: function() {
+                    return videoEl.duration || 0;
+                },
+                volume: function(value) {
+                    if (typeof value !== 'undefined') {
+                        var num = parseFloat(value);
+                        if (!isNaN(num)) {
+                            videoEl.volume = Math.max(0, Math.min(1, num));
+                        }
+                    }
+                    return videoEl.volume;
+                },
+                muted: function(value) {
+                    if (typeof value !== 'undefined') {
+                        videoEl.muted = !!value;
+                    }
+                    return videoEl.muted;
+                },
+                playbackRate: function(value) {
+                    if (typeof value !== 'undefined') {
+                        var num = parseFloat(value);
+                        if (!isNaN(num)) {
+                            videoEl.playbackRate = num;
+                        }
+                    }
+                    return videoEl.playbackRate;
+                },
+                on: function(event, handler) {
+                    videoEl.addEventListener(event, handler);
+                },
+                off: function(event, handler) {
+                    videoEl.removeEventListener(event, handler);
+                },
+                one: function(event, handler) {
+                    var wrapped = function(e) {
+                        videoEl.removeEventListener(event, wrapped);
+                        handler.call(videoEl, e);
+                    };
+                    videoEl.addEventListener(event, wrapped);
+                },
+                player: function() {
+                    return playerWrapper;
+                },
+                error: function() {
+                    return videoEl.error;
+                }
+            };
+
+            return {
+                video: videoWrapper,
+                player: playerWrapper
+            };
+        },
+
+        suppressIptvVideoJsErrors: function() {
+            if (!this.video || typeof this.video.error !== 'function') {
+                return;
+            }
+
+            var originalError = this.video.error;
+            this.video.error = function(error) {
+                if (error && error.code === 4) {
+                    win.info('Suppressing VideoJS MEDIA_ERR_SRC_NOT_SUPPORTED for IPTV stream (handled by HLS.js)');
+                    return null;
+                }
+                return originalError.call(this, error);
+            };
+
+            this.video.on('error', function() {
+                var error = this.error();
+                if (error && error.code === 4) {
+                    win.info('VideoJS error event suppressed for IPTV stream');
+                }
+            });
+
+            var videoEl = document.getElementById('video_player');
+            if (videoEl && videoEl.tagName === 'VIDEO') {
+                videoEl.addEventListener('error', function(e) {
+                    if (Settings.iptvForceInternal) {
+                        e.stopPropagation();
+                        e.preventDefault();
+                    }
+                }, true);
+            }
+        },
+
+        ensureHlsCodecMetadata: function(levels) {
+            if (!levels) {
+                return;
+            }
+
+            this._iptvCodecOverrides = this._iptvCodecOverrides || {};
+
+            var assignIfWritable = function(target, key, value) {
+                try {
+                    var descriptor = Object.getOwnPropertyDescriptor(target, key);
+                    if (!descriptor || descriptor.writable || descriptor.set) {
+                        target[key] = value;
+                        return true;
+                    }
+                } catch (assignErr) {
+                    // fall through to storing override
+                }
+                return false;
+            };
+
+            for (var i = 0; i < levels.length; i++) {
+                var level = levels[i];
+                var overrides = this._iptvCodecOverrides[i] || {};
+                var hasCodecInfo = level.videoCodec || level.audioCodec || level.codecs;
+                var videoCodec = level.videoCodec;
+                var audioCodec = level.audioCodec;
+                var combinedCodecs = level.codecs;
+
+                if (!hasCodecInfo) {
+                    videoCodec = DEFAULT_IPTV_VIDEO_CODEC;
+                    audioCodec = DEFAULT_IPTV_AUDIO_CODEC;
+                    combinedCodecs = DEFAULT_IPTV_VIDEO_CODEC + ',' + DEFAULT_IPTV_AUDIO_CODEC;
+                    win.info('HLS.js: Injected default codecs for level ' + i + ': ' + combinedCodecs);
+                }
+
+                if (!videoCodec && combinedCodecs) {
+                    var parts = combinedCodecs.split(',');
+                    for (var j = 0; j < parts.length; j++) {
+                        var part = parts[j].trim();
+                        if (part.indexOf('avc1') === 0 || part.indexOf('h264') === 0) {
+                            videoCodec = part;
+                            break;
+                        }
+                    }
+                }
+
+                if (!audioCodec && combinedCodecs) {
+                    var audioParts = combinedCodecs.split(',');
+                    for (var k = 0; k < audioParts.length; k++) {
+                        var audioPart = audioParts[k].trim();
+                        if (audioPart.indexOf('mp4a') === 0 || audioPart.indexOf('aac') === 0) {
+                            audioCodec = audioPart;
+                            break;
+                        }
+                    }
+                }
+
+                if (!videoCodec) {
+                    videoCodec = DEFAULT_IPTV_VIDEO_CODEC;
+                    win.info('HLS.js: Applied default video codec for level ' + i);
+                }
+                if (!audioCodec) {
+                    audioCodec = DEFAULT_IPTV_AUDIO_CODEC;
+                    win.info('HLS.js: Applied default audio codec for level ' + i);
+                }
+
+                if (!assignIfWritable(level, 'videoCodec', videoCodec)) {
+                    overrides.videoCodec = videoCodec;
+                } else {
+                    delete overrides.videoCodec;
+                }
+
+                if (!assignIfWritable(level, 'audioCodec', audioCodec)) {
+                    overrides.audioCodec = audioCodec;
+                } else {
+                    delete overrides.audioCodec;
+                }
+
+                if (!assignIfWritable(level, 'codecs', combinedCodecs || (videoCodec + ',' + audioCodec))) {
+                    overrides.codecs = combinedCodecs || (videoCodec + ',' + audioCodec);
+                } else {
+                    delete overrides.codecs;
+                }
+
+                if (Object.keys(overrides).length > 0) {
+                    this._iptvCodecOverrides[i] = overrides;
+                } else if (this._iptvCodecOverrides[i]) {
+                    delete this._iptvCodecOverrides[i];
+                }
+            }
+        },
+
+        playDirectStream: function(videoEl, src) {
+            var self = this;
+            try {
+                videoEl.src = src;
+                videoEl.load();
+                var playPromise = videoEl.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(function(err) {
+                        win.warn('Player: Direct IPTV playback prevented:', err);
+                        if (self.currentPlaybackMethod === 'direct') {
+                            self.failIptvMethod('direct', err);
+                        }
+                    });
+                }
+            } catch (e) {
+                win.error('Player: Failed direct IPTV playback:', e);
+                if (this.currentPlaybackMethod === 'direct') {
+                    this.failIptvMethod('direct', e);
+                } else if (!Settings.iptvForceInternal) {
+                    App.vent.trigger('stream:error', this.model);
+                }
+            }
+        },
+
+        setupIPTVStream: function(src) {
+            var videoEl = (this.ui && this.ui.video && this.ui.video.length) ? this.ui.video[0] : document.getElementById('video_player');
+            if (!videoEl || videoEl.tagName !== 'VIDEO') {
+                win.error('Player: IPTV video element missing, aborting playback.');
+                return;
+            }
+
+            this._iptvVideoEl = videoEl;
+            this.iptvSource = src;
+            this.resetIptvPlaybackState();
+
+            win.info('Player: Preparing IPTV playback strategies for', src);
+
+            this.tryNextIptvMethod();
+        },
+
+        resetIptvPlaybackState: function() {
+            this.clearIptvListeners();
+            this.destroyHlsInstance();
+            this.destroyShakaPlayer();
+            this._iptvAttempted = {};
+            this.nativeHlsFailed = false;
+            this.hlsjsFailed = false;
+            this.shakaFailed = false;
+            this.iptvRecoveryAttempts = 0;
+            this.hlsRecoveryAttempts = 0;
+            this.currentPlaybackMethod = null;
+
+            var videoEl = this._iptvVideoEl;
+            if (videoEl) {
+                try { videoEl.pause(); } catch (e) {}
+                try { videoEl.removeAttribute('src'); } catch (e) {}
+                try { videoEl.load(); } catch (e) {}
+                videoEl.autoplay = true;
+                videoEl.muted = true;
+                videoEl.controls = false;
+            }
+        },
+
+        addIptvListener: function(target, type, handler, options) {
+            if (!target || typeof target.addEventListener !== 'function') {
+                return;
+            }
+            target.addEventListener(type, handler, options);
+            this._iptvEventListeners.push({
+                target: target,
+                type: type,
+                handler: handler,
+                options: options
+            });
+        },
+
+        clearIptvListeners: function() {
+            if (!this._iptvEventListeners) {
+                this._iptvEventListeners = [];
+                return;
+            }
+            for (var i = 0; i < this._iptvEventListeners.length; i++) {
+                var listener = this._iptvEventListeners[i];
+                if (listener.target && typeof listener.target.removeEventListener === 'function') {
+                    listener.target.removeEventListener(listener.type, listener.handler, listener.options);
+                }
+            }
+            this._iptvEventListeners = [];
+        },
+
+        tryNextIptvMethod: function(lastError) {
+            var order = ['native', 'hlsjs', 'shaka', 'direct'];
+            if (!Settings.iptvForceInternal) {
+                order.push('external');
+            }
+
+            for (var i = 0; i < order.length; i++) {
+                var method = order[i];
+                if (this._iptvAttempted[method]) {
+                    continue;
+                }
+                if (!this.canUseIptvMethod(method)) {
+                    this._iptvAttempted[method] = true;
+                    continue;
+                }
+                this._iptvAttempted[method] = true;
+                this.startIptvMethod(method);
+                return;
+            }
+
+            win.error('IPTV: Exhausted all playback strategies.', lastError || '');
+            if (Settings.iptvForceInternal) {
+                App.vent.trigger('stream:error', this.model);
+            } else {
+                this.displayOverlayMsg(i18n.__('Unable to play this stream. Try again later or configure an external player.'));
+            }
+        },
+
+        canUseIptvMethod: function(method) {
+            var videoEl = this._iptvVideoEl;
+            switch (method) {
+                case 'native':
+                    if (this.nativeHlsFailed || !videoEl) {
+                        return false;
+                    }
+                    return this.canUseNativeHls(videoEl);
+                case 'hlsjs':
+                    return !this.hlsjsFailed && this.isHlsStream(this.iptvSource) && typeof Hls !== 'undefined' && typeof Hls.isSupported === 'function' && Hls.isSupported();
+                case 'shaka':
+                    return !this.shakaFailed && typeof shaka !== 'undefined' && shaka.Player && typeof shaka.Player.isBrowserSupported === 'function' && shaka.Player.isBrowserSupported();
+                case 'direct':
+                    return true;
+                case 'external':
+                    return true;
+            }
+            return false;
+        },
+
+        canUseNativeHls: function(videoEl) {
+            if (!videoEl || typeof videoEl.canPlayType !== 'function') {
+                return false;
+            }
+            var checks = [
+                videoEl.canPlayType('application/vnd.apple.mpegurl'),
+                videoEl.canPlayType('application/x-mpegURL')
+            ];
+            for (var i = 0; i < checks.length; i++) {
+                var value = checks[i];
+                if (value === 'probably' || value === 'maybe') {
+                    return true;
+                }
+            }
+            return false;
+        },
+
+        startIptvMethod: function(method) {
+            var videoEl = this._iptvVideoEl;
+            if (!videoEl) {
+                win.error('IPTV: Missing video element for method "' + method + '"');
+                return;
+            }
+            this.currentPlaybackMethod = method;
+            win.info('IPTV: Starting playback using "' + method + '" strategy.');
+
+            switch (method) {
+                case 'native':
+                    this.startNativeIptvPlayback(videoEl, this.iptvSource);
+                    break;
+                case 'hlsjs':
+                    this.startHlsJsPlayback(videoEl, this.iptvSource);
+                    break;
+                case 'shaka':
+                    this.startShakaPlayback(videoEl, this.iptvSource);
+                    break;
+                case 'direct':
+                    this.startDirectPlayback(videoEl, this.iptvSource);
+                    break;
+                case 'external':
+                    this.fallbackToExternalPlayer();
+                    break;
+            }
+        },
+
+        startNativeIptvPlayback: function(videoEl, src) {
+            var self = this;
+            this.clearIptvListeners();
+
+            this.addIptvListener(videoEl, 'error', function() {
+                self.failIptvMethod('native', videoEl.error || new Error('Native playback error'));
+            });
+
+            this.addIptvListener(videoEl, 'loadedmetadata', function() {
+                if (self.currentPlaybackMethod === 'native') {
+                    self.displayOverlayMsg(i18n.__('Streaming via native player'));
+                }
+            });
+
+            try {
+                videoEl.src = src;
+                videoEl.load();
+                var playPromise = videoEl.play();
+                if (playPromise && typeof playPromise.catch === 'function') {
+                    playPromise.catch(function(err) {
+                        win.warn('IPTV: Native playback blocked pending user interaction:', err);
+                        self.showPlayButtonOverlay(videoEl);
+                    });
+                }
+            } catch (error) {
+                this.failIptvMethod('native', error);
+            }
+        },
+
+        startHlsJsPlayback: function(videoEl, src) {
+            var self = this;
+            this.clearIptvListeners();
+            this.destroyHlsInstance();
+            this.hlsRecoveryAttempts = 0;
+
+            if (!this.isHlsStream(src)) {
+                win.warn('IPTV: Source is not an HLS stream, skipping Hls.js strategy.');
+                this.failIptvMethod('hlsjs', new Error('Not an HLS stream'));
+                return;
+            }
+
+            var hlsSupported = typeof Hls !== 'undefined' && typeof Hls.isSupported === 'function' && Hls.isSupported();
+            if (!hlsSupported) {
+                this.failIptvMethod('hlsjs', new Error('Hls.js not supported'));
+                return;
+            }
+
+            win.info('Player: HLS.js is supported, setting up stream.');
+
+            var hls = new Hls({
+                debug: true,
+                enableADTS: true,
+                defaultAudioCodec: DEFAULT_IPTV_AUDIO_CODEC,
+                maxMaxBufferLength: 120,
+                maxBufferSize: 60 * 1024 * 1024,
+                progressive: false,
+                forceKeyFrameOnDiscontinuity: true,
+                capLevelToPlayerSize: false,
+                ignoreDevicePixelRatio: true,
+                abrEwmaDefaultEstimate: 500000,
+                abrBandWidthFactor: 0.95,
+                abrBandWidthUpFactor: 0.7,
+                maxBufferHole: 0.5,
+                highBufferWatchdogPeriod: 2,
+                nudgeOffset: 0.1,
+                nudgeMaxRetry: 3,
+                maxFragLoadingTimeOut: 20,
+                maxBufferLength: 30,
+                xhrSetup: function(xhr) {
+                    xhr.withCredentials = false;
+                    var OPENED = (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.OPENED) ? XMLHttpRequest.OPENED : 1;
+                    var applyHeaders = function() {
+                        try {
+                            xhr.setRequestHeader('Accept', '*/*');
+                            xhr.setRequestHeader('Accept-Language', 'en-US,en;q=0.9');
+                        } catch (headerError) {
+                            win.warn('IPTV HLS.js: Could not set some headers due to browser policies:', headerError);
+                        }
+                    };
+                    if (xhr.readyState === OPENED) {
+                        applyHeaders();
+                    } else {
+                        var onReadyStateChange = function() {
+                            if (xhr.readyState === OPENED) {
+                                xhr.removeEventListener('readystatechange', onReadyStateChange);
+                                applyHeaders();
+                            }
+                        };
+                        xhr.addEventListener('readystatechange', onReadyStateChange);
+                    }
+                }
+            });
+
+            this.hlsInstance = hls;
+
+            hls.on(Hls.Events.MANIFEST_PARSED, function(event, data) {
+                win.info('HLS.js log: MANIFEST_PARSED', data);
+                self.ensureHlsCodecMetadata(data.levels);
+                Promise.resolve(videoEl.play()).catch(function(err) {
+                    win.warn('Player: Autoplay blocked for IPTV stream:', err);
+                    self.showPlayButtonOverlay(videoEl);
+                });
+            });
+
+            hls.on(Hls.Events.BUFFER_CREATED, function(event, data) {
+                win.info('HLS.js log: BUFFER_CREATED', data);
+            });
+
+            hls.on(Hls.Events.LEVEL_SWITCHED, function(event, data) {
+                win.info('HLS.js: LEVEL_SWITCHED', data);
+            });
+
+            hls.on(Hls.Events.ERROR, function(event, data) {
+                win.error('HLS.js error:', data);
+
+                if (!data || !data.fatal) {
+                    if (data && data.details === Hls.ErrorDetails.LEVEL_EMPTY_ERROR) {
+                        self.iptvRecoveryAttempts += 1;
+                        if (self.iptvRecoveryAttempts >= self.maxRecoveryAttempts) {
+                            self.failIptvMethod('hlsjs', data);
+                        }
+                    }
+                    return;
+                }
+
+                self.hlsRecoveryAttempts += 1;
+
+                if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+                    if (self.hlsRecoveryAttempts >= self.maxRecoveryAttempts) {
+                        self.failIptvMethod('hlsjs', data);
+                        return;
+                    }
+                    try {
+                        hls.startLoad();
+                    } catch (networkErr) {
+                        self.failIptvMethod('hlsjs', networkErr);
+                    }
+                    return;
+                }
+
+                if (data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+                    var forceFallback = data.details === Hls.ErrorDetails.BUFFER_APPEND_ERROR || self.hlsRecoveryAttempts >= self.maxRecoveryAttempts;
+                    if (forceFallback) {
+                        self.failIptvMethod('hlsjs', data);
+                        return;
+                    }
+                    try {
+                        hls.recoverMediaError();
+                    } catch (mediaErr) {
+                        self.failIptvMethod('hlsjs', mediaErr);
+                    }
+                    return;
+                }
+
+                self.failIptvMethod('hlsjs', data);
+            });
+
+            hls.attachMedia(videoEl);
+            hls.loadSource(src);
+        },
+
+        startShakaPlayback: function(videoEl, src) {
+            var self = this;
+            this.clearIptvListeners();
+            this.destroyShakaPlayer();
+
+            if (typeof shaka === 'undefined' || !shaka.Player) {
+                this.failIptvMethod('shaka', new Error('Shaka Player unavailable'));
+                return;
+            }
+
+            if (typeof shaka.Player.isBrowserSupported === 'function' && !shaka.Player.isBrowserSupported()) {
+                this.failIptvMethod('shaka', new Error('Browser not supported by Shaka Player'));
+                return;
+            }
+
+            try {
+                var player = new shaka.Player(videoEl);
+                this.shakaPlayer = player;
+
+                player.configure({
+                    streaming: {
+                        bufferingGoal: 15,
+                        rebufferingGoal: 3,
+                        lowLatencyMode: false,
+                        retryParameters: {
+                            timeout: 30000,
+                            stallTimeout: 5000,
+                            connectionTimeout: 10000,
+                            maxAttempts: 4,
+                            baseDelay: 750,
+                            backoffFactor: 2,
+                            fuzzFactor: 0.5
+                        }
+                    },
+                    manifest: {
+                        retryParameters: {
+                            timeout: 30000,
+                            stallTimeout: 5000,
+                            connectionTimeout: 10000,
+                            maxAttempts: 4,
+                            baseDelay: 750,
+                            backoffFactor: 2,
+                            fuzzFactor: 0.5
+                        },
+                        hls: {
+                            ignoreTextStreamFailures: true,
+                            defaultVideoCodec: DEFAULT_IPTV_VIDEO_CODEC,
+                            defaultAudioCodec: DEFAULT_IPTV_AUDIO_CODEC
+                        }
+                    }
+                });
+
+                player.addEventListener('error', function(event) {
+                    self.failIptvMethod('shaka', event.detail);
+                });
+
+                player.load(src).then(function() {
+                    Promise.resolve(videoEl.play()).catch(function(err) {
+                        win.warn('IPTV: Shaka playback blocked:', err);
+                        self.showPlayButtonOverlay(videoEl);
+                    });
+                }).catch(function(error) {
+                    self.failIptvMethod('shaka', error);
+                });
+            } catch (error) {
+                this.failIptvMethod('shaka', error);
+            }
+        },
+
+        startDirectPlayback: function(videoEl, src) {
+            var self = this;
+            this.clearIptvListeners();
+
+            this.addIptvListener(videoEl, 'error', function() {
+                self.failIptvMethod('direct', videoEl.error || new Error('Direct playback error'));
+            });
+
+            this.displayOverlayMsg(i18n.__('Attempting direct playback'));
+            this.playDirectStream(videoEl, src);
+        },
+
+        failIptvMethod: function(method, error) {
+            if (this.currentPlaybackMethod !== method) {
+                return;
+            }
+
+            win.warn('IPTV: "' + method + '" playback failed.', error);
+
+            if (method === 'native') {
+                this.nativeHlsFailed = true;
+            } else if (method === 'hlsjs') {
+                this.hlsjsFailed = true;
+            } else if (method === 'shaka') {
+                this.shakaFailed = true;
+            }
+
+            this.cleanupIptvMethod(method);
+            this.tryNextIptvMethod(error);
+        },
+
+        cleanupIptvMethod: function(method) {
+            if (method === 'hlsjs') {
+                this.destroyHlsInstance();
+            } else if (method === 'shaka') {
+                this.destroyShakaPlayer();
+            }
+
+            this.clearIptvListeners();
+
+            if (this._iptvVideoEl) {
+                try { this._iptvVideoEl.pause(); } catch (e) {}
+                try { this._iptvVideoEl.removeAttribute('src'); } catch (e) {}
+                try { this._iptvVideoEl.load(); } catch (e) {}
+            }
+
+            this.currentPlaybackMethod = null;
+        },
+
+        destroyHlsInstance: function() {
+            if (this.hlsInstance && typeof this.hlsInstance.destroy === 'function') {
+                try {
+                    this.hlsInstance.destroy();
+                } catch (e) {
+                    win.warn('Player: Failed to destroy HLS instance:', e);
+                }
+            }
+            this.hlsInstance = null;
+        },
+
+        destroyShakaPlayer: function() {
+            if (this.shakaPlayer && typeof this.shakaPlayer.destroy === 'function') {
+                try {
+                    this.shakaPlayer.destroy();
+                } catch (e) {
+                    win.warn('IPTV: Failed to destroy Shaka Player instance:', e);
+                }
+            }
+            this.shakaPlayer = null;
+        },
+
+        fallbackToExternalPlayer: function() {
+            if (Settings.iptvForceInternal) {
+                win.warn('IPTV: External fallback disabled by settings.');
+                App.vent.trigger('stream:error', this.model);
+                return;
+            }
+
+            this.destroyHlsInstance();
+            this.destroyShakaPlayer();
+            this.clearIptvListeners();
+
+            this.displayOverlayMsg(i18n.__('Switching to external player...'));
+
+            var vlcDevice = App.Device && App.Device.Collection && typeof App.Device.Collection.findWhere === 'function'
+                ? App.Device.Collection.findWhere({id: 'VLC'})
+                : null;
+
+            this.closePlayer();
+
+            if (vlcDevice) {
+                App.Device.Collection.setDevice('VLC');
+                win.info('IPTV: Falling back to VLC for playback');
+                App.vent.trigger('stream:start', this.model, 'external');
+            } else {
+                win.error('IPTV: External player (VLC) not configured.');
+                App.vent.trigger('notification:show', new App.Model.Notification({
+                    title: i18n.__('Playback Failed'),
+                    body: i18n.__('Install VLC or configure an external player to play this channel.'),
+                    type: 'error'
+                }));
+            }
+        },
 
     });
     App.View.Player = Player;

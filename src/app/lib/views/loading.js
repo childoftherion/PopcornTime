@@ -144,15 +144,25 @@
       win.info('Loading torrent:', state);
       this.ui.stateTextDownload.text(i18n.__(state));
       if (streamInfo) {
-        if (streamInfo.get('torrentModel').get('localFile')) {
-          streamInfo.set({device: streamInfo.get('torrentModel').get('torrentModel').get('device'), src: streamInfo.get('torrentModel').get('src')});
+        var torrentModel = streamInfo.get('torrentModel');
+        // Handle IPTV streams differently
+        if (torrentModel && torrentModel.get('type') === 'iptv') {
+          // IPTV streams are direct URLs, no torrent model structure
+          if (streamInfo.get('src')) {
+            streamInfo.set({device: 'iptv', src: streamInfo.get('src')});
+          }
+          this.ui.bufferPercent.css('display', 'none');
+          this.ui.stateTextSize.text(i18n.__('Live Stream'));
+          this.ui.stateTextSize.next().html(')&nbsp&nbsp;&nbsp;');
+        } else if (torrentModel && torrentModel.get('localFile')) {
+          streamInfo.set({device: torrentModel.get('torrentModel') ? torrentModel.get('torrentModel').get('device') : 'local', src: torrentModel.get('src')});
         }
         if (streamInfo.get('downloaded')) {
           this.ui.stateTextDownloadedFormatted.text(Common.fileSize(streamInfo.get('downloaded')) + ' / ');
         }
         if (streamInfo.get('size') !== 0) {
           this.ui.stateTextSize.text(Common.fileSize(streamInfo.get('size')));
-        } else {
+        } else if (!torrentModel || torrentModel.get('type') !== 'iptv') {
           this.ui.bufferPercent.css('display', 'none');
           this.ui.stateTextSize.text(i18n.__('Unknown'));
           this.ui.stateTextSize.next().html(')&nbsp&nbsp;&nbsp;');

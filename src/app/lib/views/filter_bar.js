@@ -17,6 +17,7 @@
     events: {
       'hover  @ui.searchInput': 'focus',
       'submit @ui.searchForm': 'search',
+      'input  @ui.searchInput': 'onSearchInput',
       'contextmenu @ui.searchInput': 'rightclick_search',
       'click  @ui.searchClear': 'clearSearch',
       'click  @ui.search': 'focusSearch',
@@ -30,6 +31,8 @@
       'click .movieTabShow': 'movieTabShow',
       'click .tvshowTabShow': 'tvshowTabShow',
       'click .animeTabShow': 'animeTabShow',
+      'click .iptvTabShow': 'iptvTabShow',
+      'click #filterbar-refresh': 'refreshIPTV',
       'click #filterbar-favorites': 'showFavorites',
       'click #filterbar-watched': 'showWatched',
       'click #filterbar-watchlist': 'showWatchlist',
@@ -39,6 +42,10 @@
     },
 
     initialize: function(e) {
+      // Debounced live search handler
+      this._debouncedSearch = _.debounce((val) => {
+        this._applyLiveSearch(val);
+      }, 300);
       App.vent.on('filter-bar:render', () => {
         this.render();
         this.setActive(App.currentview);
@@ -82,6 +89,11 @@
         case 'anime':
           $('.source.animeTabShow').addClass('active');
           break;
+        case 'Live TV':
+        case 'iptv':
+          $('.source.iptvTabShow').addClass('active');
+          $('#filterbar-refresh-li').show();
+          break;
         case 'Favorites':
         case 'favorites':
           $('#filterbar-favorites').addClass('active');
@@ -114,6 +126,10 @@
         li.addClass('active');
         value.text(li.text());
       });
+      // Hide refresh button outside Live TV
+      if (set !== 'Live TV' && set !== 'iptv') {
+        $('#filterbar-refresh-li').hide();
+      }
     },
     rightclick_search: function(e) {
       e.preventDefault();
@@ -237,6 +253,31 @@
     focusSearch: function() {
       this.$('.search input').focus();
     },
+    onSearchInput: function(e) {
+      const val = this.ui.searchInput.val();
+      this._debouncedSearch(val);
+    },
+    _applyLiveSearch: function(searchvalue) {
+      App.vent.trigger('about:close');
+      App.vent.trigger('torrentCollection:close');
+      App.vent.trigger('seedbox:close');
+      App.vent.trigger('movie:closeDetail');
+
+      this.model.set({
+        keywords: searchvalue,
+        genre: ''
+      });
+
+      this.$('.genres .active').removeClass('active');
+      $($('.genres li a')[0]).addClass('active');
+      this.ui.genreValue.text(i18n.__('All'));
+
+      if (searchvalue === '') {
+        this.ui.searchForm.removeClass('edited');
+      } else {
+        this.ui.searchForm.addClass('edited');
+      }
+    },
     search: function(e) {
       App.vent.trigger('about:close');
       App.vent.trigger('torrentCollection:close');
@@ -261,6 +302,13 @@
       } else {
         this.ui.searchForm.addClass('edited');
       }
+    },
+    refreshIPTV: function(e) {
+      e.preventDefault();
+      try {
+        App.Providers.delete('IPTVApi');
+      } catch (err) {}
+      App.vent.trigger('iptv:list', []);
     },
 
     clearSearch: function(e) {
@@ -437,6 +485,16 @@
       App.vent.trigger('seedbox:close');
       App.vent.trigger('anime:list', []);
       this.setActive('Anime');
+    },
+
+    iptvTabShow: function(e) {
+      e.preventDefault();
+      App.currentview = 'iptv';
+      App.vent.trigger('about:close');
+      App.vent.trigger('torrentCollection:close');
+      App.vent.trigger('seedbox:close');
+      App.vent.trigger('iptv:list', []);
+      this.setActive('Live TV');
     },
 
     movieTabShow: function(e) {

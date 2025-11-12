@@ -131,33 +131,52 @@
     ],
 
     getTabTypes: function() {
-      return _.sortBy(
+      win.info('getTabTypes called, Settings.providers:', Settings.providers);
+      var tabs = _.sortBy(
         _.filter(
           _.map(Settings.providers, function(p, t) {
+            win.info('Processing provider:', t, p, 'type:', typeof p);
+            // Skip string providers (subtitle, metadata, torrentCache)
+            if (typeof p === 'string') {
+              win.info('Skipping string provider:', t);
+              return null;
+            }
+            // Skip providers without a name property
+            if (!p || !p.name) {
+              win.info('Skipping provider without name:', t, p);
+              return null;
+            }
             return {
               name: p.name,
               order: p.order || 1,
               type: t
             };
-          }),
+          }).filter(function(p) { return p !== null; }),
           function(p) {
             if (
               (p.name === 'Movies' && !Settings.moviesTabEnable) ||
               (p.name === 'Series' && !Settings.seriesTabEnable) ||
-              (p.name === 'Anime' && !Settings.animeTabEnable)
+              (p.name === 'Anime' && !Settings.animeTabEnable) ||
+              (p.name === 'Live TV' && !Settings.iptvTabEnable)
             ) {
+              win.info('Filtering out tab:', p.name, 'because it is disabled');
               return false;
             }
 
-            return p.name;
+            var result = p.name;
+            win.info('Including tab:', p.name, 'type:', p.type, 'result:', result);
+            return result;
           }
         ),
         'order'
       );
+      win.info('getTabTypes returning:', tabs);
+      return tabs;
     },
 
     getProviderForType: function(type) {
       var provider = Settings.providers[type];
+      win.info('getProviderForType called for:', type, 'provider config:', provider);
       if (typeof provider !== 'string') {
         if (provider && provider.uri) {
           provider = provider.uri;
@@ -171,11 +190,20 @@
         );
         return;
       } else if (provider instanceof Array || typeof provider === 'object') {
-        return _.map(provider, function(t) {
-          return App.Providers.get(t);
-        });
+        var result = _.map(provider, function(t) {
+          win.info('Getting provider for:', t);
+          var p = App.Providers.get(t);
+          if (!p) {
+            win.warn('Provider not found for:', t, 'type:', type);
+          }
+          return p;
+        }).filter(function(p) { return p !== null && p !== undefined; });
+        win.info('getProviderForType returning array for', type, ':', result, 'length:', result.length);
+        return result.length > 0 ? result : undefined;
       } else {
-        return App.Providers.get(provider);
+        var result = App.Providers.get(provider);
+        win.info('getProviderForType returning provider for', type, ':', result);
+        return result;
       }
     },
 
